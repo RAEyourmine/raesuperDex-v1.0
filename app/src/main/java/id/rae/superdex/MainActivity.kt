@@ -1,3 +1,4 @@
+import id.rae.superdex.ui.theme.RaeSuperDexTheme
 package id.rae.superdex
 
 import android.content.Intent
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import id.rae.superdex.service.CursorOverlayService
 import id.rae.superdex.shizuku.ShizukuBridge
 import id.rae.superdex.ui.components.LiveBgView
-import id.rae.superdex.ui.theme.RaeTheme
 import id.rae.superdex.util.TelemetryHelper
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -52,11 +52,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ShizukuBridge.init()
         setContent {
-            RaeTheme {
+            RaeSuperDexTheme {
                 Win11DesktopScreen(
-                    onToggleHud = { val _ = toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_HUD") },
-                    onToggleCursor = { val _ = toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_CURSOR") },
-                    onOpenOverlaySettings = {
+                    onToggleHud = { toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_HUD") },
+                    onToggleCursor = { toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_CURSOR") },
+                    onOpenOverlaySettings = { packageName ->
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                     }
                 )
