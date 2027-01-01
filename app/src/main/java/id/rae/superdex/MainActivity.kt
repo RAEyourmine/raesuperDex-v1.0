@@ -54,8 +54,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             RaeTheme {
                 Win11DesktopScreen(
-                    onToggleHud = { toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_HUD") },
-                    onToggleCursor = { toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_CURSOR") },
+                    onToggleHud = { val _ = toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_HUD") },
+                    onToggleCursor = { val _ = toggleOverlayService("id.rae.superdex.ACTION_TOGGLE_CURSOR") },
                     onOpenOverlaySettings = {
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                     }
