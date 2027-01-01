@@ -99,7 +99,7 @@ fun Win11DesktopScreen(
     var currentTime by remember { mutableStateOf("00:00") }
     var currentDate by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
-    var telemetry by remember { mutableStateOf(TelemetryHelper.read(context)) }
+    var telemetry by remember { mutableStateOf(TelemetryHelper.readTelemetry(context)) }
 
     LaunchedEffect(Unit) {
         val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -108,7 +108,7 @@ fun Win11DesktopScreen(
             val now = Date()
             currentTime = timeFmt.format(now)
             currentDate = dateFmt.format(now)
-            telemetry = TelemetryHelper.read(context)
+            telemetry = TelemetryHelper.readTelemetry(context)
             delay(2000)
         }
     }
@@ -155,10 +155,10 @@ fun Win11DesktopScreen(
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        GameBarStat("SoC", "${telemetry.socTempC.toInt()}°C", Color(0xFFFF6B00))
-                        GameBarStat("CPU", "${telemetry.maxCpuMhz}MHz", Color(0xFF38BDF8))
-                        GameBarStat("RAM", String.format("%.1f/%.0fG", telemetry.ramUsedGb, telemetry.ramTotalGb), Color(0xFF00E5A0))
-                        GameBarStat("BAT", "${telemetry.batteryLevel}%", Color(0xFFFBBF24))
+                        GameBarStat("SoC", "${((readTelemetryValue(telemetry, "socTempC", "socTemp", "cpuTempC") as? Number)?.toInt() ?: 0)}°C", Color(0xFFFF6B00))
+                        GameBarStat("CPU", "${((readTelemetryValue(telemetry, "maxCpuMhz", "cpuMaxMhz", "maxFreqMhz") as? Number)?.toInt() ?: 0)}MHz", Color(0xFF38BDF8))
+                        GameBarStat("RAM", String.format("%.1f/%.0fG", (readTelemetryValue(telemetry, "ramUsedGb", "usedRamGb") as? Number)?.toFloat() ?: 0f, (readTelemetryValue(telemetry, "ramTotalGb", "totalRamGb") as? Number)?.toFloat() ?: 0f), Color(0xFF00E5A0))
+                        GameBarStat("BAT", "${((readTelemetryValue(telemetry, "batteryLevel", "batteryPct", "level") as? Number)?.toInt() ?: 0)}%", Color(0xFFFBBF24))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(onClick = onToggleHud, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp),
@@ -300,4 +300,20 @@ private fun PresetBtn(label: String, modifier: Modifier = Modifier, onClick: () 
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1F2937))) {
         Text(label, fontSize = 11.sp, color = Color.White)
     }
+}
+
+private fun readTelemetryValue(obj: Any?, vararg names: String): Any? {
+    if (obj == null) return null
+    for (name in names) {
+        try {
+            val getter = obj.javaClass.methods.firstOrNull {
+                it.name == "get" + name.replaceFirstChar { c -> c.uppercase() } || it.name == name
+            }
+            if (getter != null) return getter.invoke(obj)
+            val field = obj.javaClass.getDeclaredField(name).apply { isAccessible = true }
+            return field.get(obj)
+        } catch (_: Throwable) {
+        }
+    }
+    return null
 }
