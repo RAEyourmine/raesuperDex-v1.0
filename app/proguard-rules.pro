@@ -1,6 +1,9 @@
 -keep class id.rae.superdex.RaeUserService { *; }
 -keep class id.rae.superdex.IRaeService** { *; }
+-keep class id.rae.superdex.CursorOverlayService { *; }
+-keep class id.rae.superdex.MainActivity { *; }
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.** { *; }
 -dontwarn rikka.shizuku.**
 -dontwarn moe.shizuku.**
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

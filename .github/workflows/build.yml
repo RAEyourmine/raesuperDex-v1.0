@@ -65,9 +65,9 @@ jobs:
           if [ ! -f "$UNSIGNED" ]; then
             UNSIGNED="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           fi
-          TAG="${GITHUB_REF_NAME:-v1.0.0}"
+          TAG="${GITHUB_REF_NAME:-v1.1.0}"
           if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
-            TAG="v1.0.0"
+            TAG="v1.1.0"
           fi
           ALIGNED="/tmp/raesuperDex-aligned.apk"
           OUT_DIR="dist"
@@ -88,25 +88,11 @@ jobs:
             KS_PASS="raesuperdex123"
             ALIAS="raesuperdex"
             KEY_PASS="raesuperdex123"
-            keytool -genkeypair -noprompt \
-              -keystore "$KS" \
-              -alias "$ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=raesuperDex, O=RAEyourmine, C=ID"
+            keytool -genkeypair -noprompt               -keystore "$KS"               -alias "$ALIAS"               -keyalg RSA -keysize 2048 -validity 10000               -storepass "$KS_PASS" -keypass "$KEY_PASS"               -dname "CN=raesuperDex, O=RAEyourmine, C=ID"
             echo "Signing with temporary keystore"
           fi
 
-          "$BT/apksigner" sign \
-            --ks "$KS" \
-            --ks-pass "pass:$KS_PASS" \
-            --ks-key-alias "$ALIAS" \
-            --key-pass "pass:$KEY_PASS" \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "$OUT_APK" \
-            "$ALIGNED"
+          "$BT/apksigner" sign             --ks "$KS"             --ks-pass "pass:$KS_PASS"             --ks-key-alias "$ALIAS"             --key-pass "pass:$KEY_PASS"             --v1-signing-enabled true             --v2-signing-enabled true             --v3-signing-enabled true             --out "$OUT_APK"             "$ALIGNED"
 
           "$BT/apksigner" verify --verbose "$OUT_APK"
           (cd "$OUT_DIR" && sha256sum "raesuperDex-${TAG}.apk" > "raesuperDex-${TAG}.apk.sha256")
@@ -130,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           SHA="dist/raesuperDex-${TAG}.apk.sha256"
-          NOTES="$(printf 'Rilis APK raesuperDex %s (Release, R8 minified & signed).\n\n- Khusus Galaxy Z Fold 5 (One UI 9 / Android 17) mode monitor HDMI/USB-C.\n- Hapus versi app-debug.apk lama terlebih dulu sebelum instal (tanda tangan berbeda).\n- Setup Shizuku (Unrestricted) dan opsional Aksesibilitas untuk kursor Select+Start / F8.' "$TAG")"
+          NOTES="$(printf 'Rilis raesuperDex %s (Optimized Release, R8 minified & signed).\n\nPerubahan utama v1.1.0:\n- Fix parser display INTERNAL multi-format (aman dari mematikan HDMI).\n- Restore kecerahan & auto-brightness asli saat keluar dari fallback Screen-Off.\n- Analog stick navigation, Filter (GAMES/FAV/ALL), Search (F1), Pin Favorite & Game Override.\n- Preset resolusi 1080p / 1440p / 720p + auto-reset HDMI + notifikasi escape.\n- Kursor virtual anti-nyangkut (chord 600ms), akselerasi, scroll LB/RB, back Y, speed X.\n- Mini Gaming HUD (F9 / L3+R3): Suhu, Persen, Watt/Bypass, Hz & Free RAM.\n- Tactical Live Wallpaper 30fps delta-time (zero alloc onDraw) + auto fallback video.\n\nCatatan: jika memakai keystore sementara, hapus APK lama sebelum instal.' "$TAG")"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "$SHA" --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "raesuperDex $TAG" --notes "$NOTES"

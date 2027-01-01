@@ -4,9 +4,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
@@ -16,6 +19,8 @@ import kotlin.math.sin
 class LiveBgView(context: Context) : FrameLayout(context) {
 
     enum class Mode { TACTICAL, VIDEO, SYSTEM, OFF }
+
+    var onVideoFallback: (() -> Unit)? = null
 
     private var mode = Mode.TACTICAL
     private var videoUri: Uri? = null
@@ -47,12 +52,11 @@ class LiveBgView(context: Context) : FrameLayout(context) {
             }
             Mode.VIDEO -> {
                 setBackgroundColor(Color.parseColor("#0B0B0D"))
-                if (videoUri != null) {
-                    setupVideoView(videoUri!!)
+                val targetUri = videoUri
+                if (targetUri != null) {
+                    setupVideoView(targetUri)
                 } else {
-                    mode = Mode.TACTICAL
-                    tacticalView.visibility = View.VISIBLE
-                    tacticalView.setRunning(active)
+                    fallbackToTactical()
                 }
             }
             Mode.SYSTEM -> {
@@ -70,9 +74,8 @@ class LiveBgView(context: Context) : FrameLayout(context) {
         active = false
         tacticalView.setRunning(false)
         if (videoPrepared) {
-            try {
+            runCatching {
                 mediaPlayer?.takeIf { it.isPlaying }?.pause()
-            } catch (_: Throwable) {
             }
         }
     }
@@ -82,11 +85,20 @@ class LiveBgView(context: Context) : FrameLayout(context) {
         if (mode == Mode.TACTICAL) {
             tacticalView.setRunning(true)
         } else if (mode == Mode.VIDEO && videoPrepared) {
-            try {
+            runCatching {
                 mediaPlayer?.start()
-            } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun fallbackToTactical() {
+        releaseVideo()
+        mode = Mode.TACTICAL
+        videoUri = null
+        setBackgroundColor(Color.parseColor("#0B0B0D"))
+        tacticalView.visibility = View.VISIBLE
+        tacticalView.setRunning(active)
+        onVideoFallback?.invoke()
     }
 
     private fun setupVideoView(uri: Uri) {
@@ -118,38 +130,31 @@ class LiveBgView(context: Context) : FrameLayout(context) {
             mp.setSurface(surf)
             mp.isLooping = true
             mp.setVolume(0f, 0f)
-            mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
             mp.setOnPreparedListener {
                 videoPrepared = true
-                if (active) it.start()
+                runCatching {
+                    it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                }
+                if (active) runCatching { it.start() }
             }
             mp.setOnErrorListener { _, _, _ ->
                 videoPrepared = false
-                post { configure(Mode.TACTICAL, null) }
+                post { fallbackToTactical() }
                 true
             }
             mp.prepareAsync()
         } catch (_: Throwable) {
             videoPrepared = false
-            configure(Mode.TACTICAL, null)
+            post { fallbackToTactical() }
         }
     }
 
     private fun releaseMediaPlayerOnly() {
         videoPrepared = false
-        try {
-            mediaPlayer?.stop()
-        } catch (_: Throwable) {
-        }
-        try {
-            mediaPlayer?.release()
-        } catch (_: Throwable) {
-        }
+        runCatching { mediaPlayer?.stop() }
+        runCatching { mediaPlayer?.release() }
         mediaPlayer = null
-        try {
-            pendingSurface?.release()
-        } catch (_: Throwable) {
-        }
+        runCatching { pendingSurface?.release() }
         pendingSurface = null
     }
 
@@ -168,24 +173,44 @@ class LiveBgView(context: Context) : FrameLayout(context) {
     private class TacticalCanvasView(context: Context) : View(context) {
         private var running = true
         private var tick = 0f
+        private var lastFrameMs = 0L
 
         private val gridPaint = Paint().apply {
-            color = Color.parseColor("#181820")
+            color = Color.parseColor("#181822")
             strokeWidth = 1.5f
             style = Paint.Style.STROKE
         }
+        private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val emberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
-        private val emberX = FloatArray(18) { (it * 0.057f + 0.03f) % 1f }
-        private val emberY = FloatArray(18) { (it * 0.131f) % 1f }
-        private val emberSpeed = FloatArray(18) { 0.0009f + (it % 4) * 0.00045f }
-        private val emberSize = FloatArray(18) { 2.5f + (it % 3) * 1.4f }
+        private val emberX = FloatArray(16) { (it * 0.064f + 0.03f) % 1f }
+        private val emberY = FloatArray(16) { (it * 0.137f) % 1f }
+        private val emberSpeed = FloatArray(16) { 0.035f + (it % 4) * 0.018f }
+        private val emberSize = FloatArray(16) { 2.4f + (it % 3) * 1.4f }
+        private val emberAlpha = IntArray(16) { (65 + (it % 5) * 24).coerceAtMost(175) }
 
         fun setRunning(value: Boolean) {
             val changed = running != value
             running = value
-            if (running && changed) postInvalidateOnAnimation()
+            if (running && changed) {
+                lastFrameMs = SystemClock.uptimeMillis()
+                postInvalidateOnAnimation()
+            }
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if (w > 0 && h > 0) {
+                horizonPaint.shader = RadialGradient(
+                    w * 0.5f,
+                    h * 1.05f,
+                    w * 0.65f,
+                    Color.argb(38, 255, 106, 0),
+                    Color.TRANSPARENT,
+                    Shader.TileMode.CLAMP
+                )
+            }
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -194,8 +219,16 @@ class LiveBgView(context: Context) : FrameLayout(context) {
             val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
 
-            val step = (w / 14f).coerceAtLeast(60f)
-            val offset = (tick * 0.6f) % step
+            val now = SystemClock.uptimeMillis()
+            val rawDt = if (lastFrameMs == 0L) 0.033f else (now - lastFrameMs) / 1000f
+            val dt = rawDt.coerceIn(0f, 0.1f)
+            lastFrameMs = now
+            tick += dt
+
+            if (horizonPaint.shader != null) canvas.drawRect(0f, 0f, w, h, horizonPaint)
+
+            val step = (w / 14f).coerceAtLeast(64f)
+            val offset = (tick * 18f) % step
             var x = offset - step
             while (x < w + step) {
                 canvas.drawLine(x, 0f, x, h, gridPaint)
@@ -208,17 +241,16 @@ class LiveBgView(context: Context) : FrameLayout(context) {
             }
 
             for (i in emberX.indices) {
-                emberY[i] -= emberSpeed[i]
+                emberY[i] -= emberSpeed[i] * dt
                 if (emberY[i] < -0.02f) emberY[i] = 1.02f
-                val sway = sin((tick * 0.03f) + i) * 10f
-                val alpha = (70 + (i % 5) * 24).coerceAtMost(180)
-                emberPaint.color = Color.argb(alpha, 255, 106, 0)
+                val sway = sin((tick * 1.4f) + i) * 10f
+                emberPaint.color = Color.argb(emberAlpha[i], 255, 106, 0)
                 canvas.drawCircle(emberX[i] * w + sway, emberY[i] * h, emberSize[i], emberPaint)
             }
 
             if (running) {
-                tick += 1f
-                postInvalidateOnAnimation()
+                // Cap redraw around ~30 FPS to cut idle GPU/battery load on 60/120Hz displays.
+                postInvalidateDelayed(33L)
             }
         }
     }

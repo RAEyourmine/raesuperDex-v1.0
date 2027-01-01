@@ -1,44 +1,45 @@
-# raesuperDex v1.0
+# raesuperDex v1.1.0
 
-Launcher Android super ringan untuk gaming mode layar eksternal (HDMI / USB-C mirroring) di Samsung Galaxy Z Fold 5 (One UI 9 / Android 17). Dibangun dengan Kotlin + Android Views murni tanpa Compose agar beban RAM/GPU minimal saat bermain.
+Launcher Android super ringan untuk gaming mode monitor eksternal (HDMI / USB-C) pada Samsung Galaxy Z Fold 5 (One UI 9 / Android 17). Dibangun dengan Kotlin + Android Views murni tanpa Compose.
 
-## Fitur Utama
-- **Fokus Gaming & Performa:** Tanpa bloat, animasi & video wallpaper otomatis berhenti total (`pauseRender()`) saat game dibuka sehingga beban GPU 0% ketika bermain.
-- **Gamepad & Keyboard Full Support:** Navigasi grid penuh D-pad/panah + shortcut tombol.
-- **Kursor Virtual Dalam Game:** `CursorOverlayService` (AccessibilityService) dengan toggle **`Select + Start`** (gamepad) atau **`F8`** (keyboard) untuk klik menu login/tutorial Monster Hunter Outlanders.
-- **Mode 16:9 & Screen-Off Fisik (via Shizuku):** Paksa resolusi `1080x1920` (landscape 1920×1080, DPI 240) dengan auto-reset saat kabel HDMI dicabut, serta matikan panel layar fisik HP (`INTERNAL`) agar tetap adem.
-- **4 Mode Live Wallpaper:** `TACTICAL` (bawaan), `VIDEO` (MP4/WebM looping hardware decode), `SYSTEM` (Wallpaper Engine/KLWP), dan `OFF`.
-- **Telemetri Mini:** Suhu baterai, persentase, dan status pengisian (`CHG` / `BAT`).
-
-## Cara Upload ke GitHub lewat Browser
-1. Ekstrak file `raesuperDex-v1.0.zip` terlebih dahulu.
-2. Buat repositori baru kosong di GitHub (branch utama: `main`).
-3. Upload **isi di dalam folder `raesuperDex/`** (bukan file `.zip`-nya, dan bukan folder pembungkusnya) ke root repositori melalui **Add file → Upload files**.
-4. **Penting soal file tersembunyi (`.github/workflows/build.yml`):**
-   - Browser HP kadang menyembunyikan atau melewatkan folder berawalan titik (`.github`).
-   - Setelah upload, pastikan file `.github/workflows/build.yml` terlihat di repositori.
-   - Jika belum ada, klik **Add file → Create new file**, ketik nama `.github/workflows/build.yml`, lalu tempel isi file `build.yml` dari hasil ekstrak dan klik **Commit changes**.
-5. Buka tab **Actions** di GitHub → tunggu build selesai → unduh artifact **`raesuperDex-debug-apk`** → ekstrak & instal `app-debug.apk`.
-
-## Setup Pertama di Galaxy Z Fold 5
-1. Jalankan **Shizuku** (Wireless ADB) dan ubah pengaturan baterai Shizuku & `raesuperDex` menjadi **Unrestricted**.
-2. Buka `raesuperDex`, pilih badge **IZINKAN SHIZUKU**, lalu izinkan.
-3. (Opsional untuk kursor dalam game) Aktifkan **`raesuperDex`** di **Pengaturan → Aksesibilitas → Aplikasi Terinstal**.
-4. Gunakan gamepad mode **X-Input (Xbox)** atau **DS4/DualSense** (hindari mode Nintendo Switch Pro di One UI 9).
+## Pembaruan Utama v1.1.0
+- **Perbaikan `RaeUserService.kt`:** Parser multi-pola `type INTERNAL` agar aman dari mematikan monitor HDMI, batas buffer output 256 KB, cek exit code, plus fitur **Diagnostik Display** (`getDisplayReport()`).
+- **Perbaikan `ShizukuBridge.kt`:** Simpan & pulihkan kecerahan + auto-brightness asli saat keluar dari fallback *dim*, proteksi `DeadObjectException` + retry bind otomatis, dan state tersimpan di `RaePrefs` (`SharedPreferences`).
+- **Kontrol Gamepad & Keyboard Penuh:** Navigasi **Left Analog Stick**, scroll **Right Analog Stick**, **Filter tab (`GAMES` / `FAV` / `ALL`)**, **Pencarian (`F1` / `Select`)**, **Favorit & tanda GAME manual** (`Tahan A/Enter` atau `L3`), serta **Notifikasi Darurat (`SCREEN ON` & `RESET RES`)**.
+- **Preset Resolusi:** `1080p 16:9` (DPI 240), `1440p 16:9` (DPI 320), `720p FPS` (DPI 180), dan `RESET`, dengan opsi auto-apply & auto-reset saat HDMI dicabut.
+- **Kursor Virtual Anti-Nyangkut (`Select+Start` / `F8`):** Chord 600ms, akselerasi kursor + kecepatan `FINE`/`MED`/`FAST` (`X`/`Shift`), scroll `LB`/`RB` (`PgUp`/`PgDn`), Back (`Y`), ikon panah presisi.
+- **Mini Gaming HUD (`L3+R3` / `F9`):** Overlay ringan 0% beban saat mati (`Suhu °C • % • Watt BYP/CHG/BAT • Hz • Free RAM`).
+- **Live Wallpaper Hemat GPU:** `TACTICAL` 30fps *delta-time* (tanpa alokasi di `onDraw`) + auto-fallback sinkron untuk `VIDEO` MP4.
 
 ## Shortcut Kontrol
+
+### Di Dashboard
 | Aksi | Gamepad | Keyboard |
 |---|---|---|
-| Navigasi grid | D-pad | Panah |
+| Navigasi grid | D-pad / Analog Kiri | Panah |
+| Scroll grid | Analog Kanan | — |
 | Buka game/app | `A` | `Enter` |
-| Mode 16:9 / Reset | `X` | `X` |
-| Screen Off / On fisik | `LB` (`L1`) | `B` |
-| Ganti mode Wallpaper | `Y` | `Y` |
-| Toggle Kursor (di dashboard) | `RB` (`R1`) | `C` |
-| Toggle Kursor (di dalam game) | `Select + Start` | `F8` |
-| Klik kursor / Keluar kursor | `A` / `B` | `Enter` / `Esc` |
-| Refresh daftar aplikasi | `Select` | `R` |
-| Pengaturan Android | `Start` | `M` |
+| Menu app (Fav / Game / Info) | Tahan `A` / `L3` | Tahan `Enter` / `Menu` |
+| Ganti Resolusi (`1080p`/`1440p`/`720p`/Reset) | `X` | `F2` |
+| Screen Off / On fisik | `LB` (`L1`) | `F3` |
+| Ganti mode Wallpaper | `Y` | `F4` |
+| Refresh daftar aplikasi | (di Menu) | `F5` |
+| Ganti Filter (`GAMES`/`FAV`/`ALL`) | — | `F7` |
+| Toggle Kursor Virtual | `RB` (`R1`) | `F8` |
+| Toggle Mini Gaming HUD | `L3 + R3` | `F9` |
+| Cari aplikasi | `Select` | `F1` / `/` |
+| Pengaturan & Diagnostik | `Start` | `F10` |
+
+### Saat Kursor Virtual Aktif (Di Dalam Game)
+| Aksi | Gamepad | Keyboard |
+|---|---|---|
+| Toggle ON / OFF | `Select + Start` | `F8` |
+| Gerak kursor (dengan akselerasi) | D-pad | Panah |
+| Klik kiri (tap) | `A` | `Enter` |
+| Scroll atas / bawah | `LB` / `RB` | `PgUp` / `PgDn` |
+| Ganti kecepatan (`FINE`/`MED`/`FAST`) | `X` | `Shift` |
+| Back Android | `Y` | — |
+| Tutup kursor | `B` | `Esc` |
 
 ## Perintah Darurat (jika resolusi nyangkut)
 ```bash
