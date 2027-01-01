@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">raesuperDex</string>
+    <string name="cursor_service_desc">Kursor virtual D-pad/keyboard (toggle Select+Start atau F8) untuk klik menu game di layar monitor.</string>
+</resources>

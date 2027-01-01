@@ -1,0 +1,3 @@
+-keep class id.rae.superdex.RaeUserService { *; }
+-keep class id.rae.superdex.IRaeService** { *; }
+-keep class rikka.shizuku.** { *; }
