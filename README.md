@@ -1,47 +1,54 @@
-# raesuperDex v1.1.0
+# raesuperDex v2.1.0-stable (versionCode 4)
 
-Launcher Android super ringan untuk gaming mode monitor eksternal (HDMI / USB-C) pada Samsung Galaxy Z Fold 5 (One UI 9 / Android 17). Dibangun dengan Kotlin + Android Views murni tanpa Compose.
+Custom Tactical Android DeX Desktop Launcher & Hardware Telemetry Suite, dioptimalkan khusus untuk **Samsung Galaxy Z Fold 5** (One UI 9 / Android 15+) pada setup monitor eksternal.
 
-## Pembaruan Utama v1.1.0
-- **Perbaikan `RaeUserService.kt`:** Parser multi-pola `type INTERNAL` agar aman dari mematikan monitor HDMI, batas buffer output 256 KB, cek exit code, plus fitur **Diagnostik Display** (`getDisplayReport()`).
-- **Perbaikan `ShizukuBridge.kt`:** Simpan & pulihkan kecerahan + auto-brightness asli saat keluar dari fallback *dim*, proteksi `DeadObjectException` + retry bind otomatis, dan state tersimpan di `RaePrefs` (`SharedPreferences`).
-- **Kontrol Gamepad & Keyboard Penuh:** Navigasi **Left Analog Stick**, scroll **Right Analog Stick**, **Filter tab (`GAMES` / `FAV` / `ALL`)**, **Pencarian (`F1` / `Select`)**, **Favorit & tanda GAME manual** (`Tahan A/Enter` atau `L3`), serta **Notifikasi Darurat (`SCREEN ON` & `RESET RES`)**.
-- **Preset Resolusi:** `1080p 16:9` (DPI 240), `1440p 16:9` (DPI 320), `720p FPS` (DPI 180), dan `RESET`, dengan opsi auto-apply & auto-reset saat HDMI dicabut.
-- **Kursor Virtual Anti-Nyangkut (`Select+Start` / `F8`):** Chord 600ms, akselerasi kursor + kecepatan `FINE`/`MED`/`FAST` (`X`/`Shift`), scroll `LB`/`RB` (`PgUp`/`PgDn`), Back (`Y`), ikon panah presisi.
-- **Mini Gaming HUD (`L3+R3` / `F9`):** Overlay ringan 0% beban saat mati (`Suhu °C • % • Watt BYP/CHG/BAT • Hz • Free RAM`).
-- **Live Wallpaper Hemat GPU:** `TACTICAL` 30fps *delta-time* (tanpa alokasi di `onDraw`) + auto-fallback sinkron untuk `VIDEO` MP4.
+## Fitur Utama v2.1.0-stable
+- **Lifecycle-Hardened Core (`MainActivity.kt`)**: Guard `isDestroyed` & `isFinishing` di seluruh callback asinkron & Shizuku listener untuk mencegah crash saat multitasking berat.
+- **Shizuku Privileged Bridge (`ShizukuBridge.kt` & `RaeUserService.kt`)**:
+  - Kontrol cepat Shizuku langsung dari status bar header.
+  - **Physical Inner Screen-Off**: Mematikan panel layar dalam Fold 5 yang rusak/tidak dipakai sambil menjaga output monitor eksternal DeX tetap menyala penuh.
+  - **Display Resolution & DPI Switcher**: Preset cepat (`1080p`, `1440p`, `Ultrawide 3440x1440`, `4K`, dan Reset Default).
+  - **System Diagnostics (`IRaeService.getServiceInfo()`)**: Cek UID, PID, status Shizuku binder, dan profil display aktif.
+- **Anti-Stuck Virtual Cursor & Mini Gaming HUD (`CursorOverlayService.kt`)**:
+  - Kursor virtual floating dengan auto-clamp anti-nyangkut di sudut layar dan reset posisi instan.
+  - Mini Gaming HUD ringkas (FPS pacing, suhu SoC/Baterai °C, daya Watt, sisa RAM) yang bisa digeser & dikunci tanpa mengganggu kontrol game.
+- **Tactical Matte-Black UI & Power-Efficient Live Canvas (`RaeTheme.kt` & `LiveBgView.kt`)**:
+  - Palet matte-black industrial dengan aksen tactical orange (`#FF6B00`) & telemetry emerald (`#00E5A0`).
+  - Latar belakang kanvas hemat daya tanpa beban live wallpaper pihak ketiga.
+- **Accurate Hardware Telemetry (`TelemetryHelper.kt`)**:
+  - Pembacaan sensor thermal zone SoC/baterai, voltase/arus/wattage pengisian daya, frekuensi CPU, dan memori real-time.
 
-## Shortcut Kontrol
-
-### Di Dashboard
-| Aksi | Gamepad | Keyboard |
-|---|---|---|
-| Navigasi grid | D-pad / Analog Kiri | Panah |
-| Scroll grid | Analog Kanan | — |
-| Buka game/app | `A` | `Enter` |
-| Menu app (Fav / Game / Info) | Tahan `A` / `L3` | Tahan `Enter` / `Menu` |
-| Ganti Resolusi (`1080p`/`1440p`/`720p`/Reset) | `X` | `F2` |
-| Screen Off / On fisik | `LB` (`L1`) | `F3` |
-| Ganti mode Wallpaper | `Y` | `F4` |
-| Refresh daftar aplikasi | (di Menu) | `F5` |
-| Ganti Filter (`GAMES`/`FAV`/`ALL`) | — | `F7` |
-| Toggle Kursor Virtual | `RB` (`R1`) | `F8` |
-| Toggle Mini Gaming HUD | `L3 + R3` | `F9` |
-| Cari aplikasi | `Select` | `F1` / `/` |
-| Pengaturan & Diagnostik | `Start` | `F10` |
-
-### Saat Kursor Virtual Aktif (Di Dalam Game)
-| Aksi | Gamepad | Keyboard |
-|---|---|---|
-| Toggle ON / OFF | `Select + Start` | `F8` |
-| Gerak kursor (dengan akselerasi) | D-pad | Panah |
-| Klik kiri (tap) | `A` | `Enter` |
-| Scroll atas / bawah | `LB` / `RB` | `PgUp` / `PgDn` |
-| Ganti kecepatan (`FINE`/`MED`/`FAST`) | `X` | `Shift` |
-| Back Android | `Y` | — |
-| Tutup kursor | `B` | `Esc` |
-
-## Perintah Darurat (jika resolusi nyangkut)
-```bash
-adb shell wm size reset && adb shell wm density reset
+## Struktur Proyek
+```text
+raesuperDex-v2.1/
+├── .github/workflows/build.yml
+├── app/
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── aidl/id/rae/superdex/IRaeService.aidl
+│       ├── java/id/rae/superdex/
+│       │   ├── MainActivity.kt
+│       │   ├── service/CursorOverlayService.kt
+│       │   ├── shizuku/RaeUserService.kt
+│       │   ├── shizuku/ShizukuBridge.kt
+│       │   ├── ui/components/LiveBgView.kt
+│       │   ├── ui/theme/RaeTheme.kt
+│       │   └── util/TelemetryHelper.kt
+│       └── res/...
+├── build.gradle.kts
+├── gradle.properties
+├── settings.gradle.kts
+└── gradle/wrapper/gradle-wrapper.properties
 ```
+
+## Cara Build Otomatis di GitHub Actions
+1. Ekstrak `raesuperDex-v2.1.0-stable.zip`, lalu upload seluruh isi folder `raesuperDex-v2.1/` ke root repository GitHub Anda.
+2. *(Opsional)* Tambahkan GitHub Secrets jika ingin memakai keystore permanen:
+   - `KEYSTORE_BASE64`
+   - `KEYSTORE_PASSWORD`
+   - `KEY_ALIAS`
+   - `KEY_PASSWORD`
+   *(Jika tidak diisi, workflow otomatis membuat keystore sementara dengan alias `raesuperdex` dan password `raesuperdex123`.)*
+3. Jalankan workflow **Build & Release raesuperDex APK** via tab **Actions** (`workflow_dispatch`) atau push tag `v2.1.0-stable`.

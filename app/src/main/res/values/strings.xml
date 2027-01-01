@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">raesuperDex</string>
-    <string name="cursor_service_desc">Kursor virtual anti-nyangkut (Select+Start / F8) dan Mini Gaming HUD (L3+R3 / F9) untuk layar eksternal tanpa root.</string>
 </resources>

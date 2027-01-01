@@ -2,128 +2,103 @@ name: Build & Release raesuperDex APK
 
 on:
   push:
+    branches: [ "main", "master" ]
     tags: [ "v*" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
+    name: Build Release APK (v2.1.0-stable)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 17
+          java-version: '17'
+          distribution: 'temurin'
 
-      - name: Set up Android SDK
-        run: |
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          SDKMANAGER="$(command -v sdkmanager || true)"
-          if [ -z "$SDKMANAGER" ] && [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
-            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          fi
-          if [ -z "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$SDK" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          fi
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-          else
-            echo "sdkmanager not found, using preinstalled SDK at $SDK"
-          fi
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Set up Gradle 8.9
-        run: |
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9-bin.zip
-          unzip -qo /tmp/gradle-8.9-bin.zip -d /tmp
-          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Build Release APK
-        run: gradle assembleRelease --no-daemon
-
-      - name: Sign & Package Release APK
-        id: sign
+      - name: Prepare Release Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          BT="$SDK/build-tools/35.0.0"
-          if [ ! -x "$BT/apksigner" ]; then
-            BT="$(dirname "$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)")"
-          fi
-          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
-          if [ ! -f "$UNSIGNED" ]; then
-            UNSIGNED="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
-          fi
-          TAG="${GITHUB_REF_NAME:-v1.1.0}"
-          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
-            TAG="v1.1.0"
-          fi
-          ALIGNED="/tmp/raesuperDex-aligned.apk"
-          OUT_DIR="dist"
-          mkdir -p "$OUT_DIR"
-          OUT_APK="$OUT_DIR/raesuperDex-${TAG}.apk"
-
-          "$BT/zipalign" -p -f 4 "$UNSIGNED" "$ALIGNED"
-
-          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
-            KS="/tmp/release.jks"
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KS"
-            KS_PASS="$KEYSTORE_PASSWORD"
-            ALIAS="$KEY_ALIAS"
-            KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-            echo "Signing with repository release keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Decoding configured KEYSTORE_BASE64 secret..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+            STORE_PASS="${KEYSTORE_PASSWORD:-raesuperdex123}"
+            ALIAS_NAME="${KEY_ALIAS:-raesuperdex}"
+            KEY_PASS="${KEY_PASSWORD:-$STORE_PASS}"
           else
-            KS="/tmp/temp-release.jks"
-            KS_PASS="raesuperdex123"
-            ALIAS="raesuperdex"
+            echo "KEYSTORE_BASE64 not set. Generating temporary release keystore..."
+            STORE_PASS="raesuperdex123"
+            ALIAS_NAME="raesuperdex"
             KEY_PASS="raesuperdex123"
-            keytool -genkeypair -noprompt               -keystore "$KS"               -alias "$ALIAS"               -keyalg RSA -keysize 2048 -validity 10000               -storepass "$KS_PASS" -keypass "$KEY_PASS"               -dname "CN=raesuperDex, O=RAEyourmine, C=ID"
-            echo "Signing with temporary keystore"
+            keytool -genkeypair -v \
+              -keystore app/release.keystore \
+              -alias "$ALIAS_NAME" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=raesuperDex, OU=RAE, O=RaeDev, L=Pekanbaru, S=Riau, C=ID"
           fi
 
-          "$BT/apksigner" sign             --ks "$KS"             --ks-pass "pass:$KS_PASS"             --ks-key-alias "$ALIAS"             --key-pass "pass:$KEY_PASS"             --v1-signing-enabled true             --v2-signing-enabled true             --v3-signing-enabled true             --out "$OUT_APK"             "$ALIGNED"
+          cat <<EOF > keystore.properties
+          storeFile=release.keystore
+          storePassword=$STORE_PASS
+          keyAlias=$ALIAS_NAME
+          keyPassword=$KEY_PASS
+          EOF
 
-          "$BT/apksigner" verify --verbose "$OUT_APK"
-          (cd "$OUT_DIR" && sha256sum "raesuperDex-${TAG}.apk" > "raesuperDex-${TAG}.apk.sha256")
-          rm -f "$KS" "$ALIGNED"
-          ls -lh "$OUT_DIR"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "apk=$OUT_APK" >> "$GITHUB_OUTPUT"
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Upload Release Artifact
+      - name: Package Release Artifacts & Checksum
+        run: |
+          mkdir -p dist
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "Error: Release APK not found!"
+            exit 1
+          fi
+          cp "$APK_PATH" dist/raesuperDex-v2.1.0-stable.apk
+          cd dist
+          sha256sum raesuperDex-v2.1.0-stable.apk > raesuperDex-v2.1.0-stable.apk.sha256
+          ls -lh
+
+      - name: Upload APK Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: raesuperDex-release-apk
+          name: raesuperDex-v2.1.0-stable-apk
           path: dist/*
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.sign.outputs.tag }}
-          APK: ${{ steps.sign.outputs.apk }}
-        run: |
-          set -euo pipefail
-          SHA="dist/raesuperDex-${TAG}.apk.sha256"
-          NOTES="$(printf 'Rilis raesuperDex %s (Optimized Release, R8 minified & signed).\n\nPerubahan utama v1.1.0:\n- Fix parser display INTERNAL multi-format (aman dari mematikan HDMI).\n- Restore kecerahan & auto-brightness asli saat keluar dari fallback Screen-Off.\n- Analog stick navigation, Filter (GAMES/FAV/ALL), Search (F1), Pin Favorite & Game Override.\n- Preset resolusi 1080p / 1440p / 720p + auto-reset HDMI + notifikasi escape.\n- Kursor virtual anti-nyangkut (chord 600ms), akselerasi, scroll LB/RB, back Y, speed X.\n- Mini Gaming HUD (F9 / L3+R3): Suhu, Persen, Watt/Bypass, Hz & Free RAM.\n- Tactical Live Wallpaper 30fps delta-time (zero alloc onDraw) + auto fallback video.\n\nCatatan: jika memakai keystore sementara, hapus APK lama sebelum instal.' "$TAG")"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" "$SHA" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "raesuperDex $TAG" --notes "$NOTES"
-          else
-            gh release create "$TAG" "$APK" "$SHA" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "raesuperDex $TAG" \
-              --notes "$NOTES" \
-              --latest
-          fi
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.1.0-stable' }}
+          name: raesuperDex v2.1.0-stable
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            dist/raesuperDex-v2.1.0-stable.apk
+            dist/raesuperDex-v2.1.0-stable.apk.sha256

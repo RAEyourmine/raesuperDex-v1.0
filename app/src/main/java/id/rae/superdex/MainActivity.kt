@@ -1,1221 +1,1056 @@
 package id.rae.superdex
 
 import android.Manifest
-import android.app.AlertDialog
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.hardware.display.DisplayManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
-import android.text.Editable
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.TextWatcher
-import android.text.style.ForegroundColorSpan
-import android.util.TypedValue
-import android.view.Display
-import android.view.Gravity
-import android.view.InputDevice
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationCompat
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.Mouse
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.lifecycle.lifecycleScope
+import id.rae.superdex.service.CursorOverlayService
+import id.rae.superdex.shizuku.ShizukuBridge
+import id.rae.superdex.shizuku.ShizukuStatus
+import id.rae.superdex.ui.components.LiveBgView
+import id.rae.superdex.ui.theme.RaeAmber
+import id.rae.superdex.ui.theme.RaeBorderSubtle
+import id.rae.superdex.ui.theme.RaeCrimson
+import id.rae.superdex.ui.theme.RaeEmerald
+import id.rae.superdex.ui.theme.RaeOrange
+import id.rae.superdex.ui.theme.RaeSuperDexTheme
+import id.rae.superdex.ui.theme.RaeSurfaceCard
+import id.rae.superdex.ui.theme.RaeSurfaceDark
+import id.rae.superdex.ui.theme.RaeSurfaceElevated
+import id.rae.superdex.ui.theme.RaeTextMuted
+import id.rae.superdex.ui.theme.RaeTextPrimary
+import id.rae.superdex.ui.theme.RaeTextSecondary
+import id.rae.superdex.util.HardwareTelemetry
+import id.rae.superdex.util.TelemetryHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+data class DesktopAppItem(
+    val label: String,
+    val packageName: String,
+    val icon: ImageBitmap,
+    val category: AppCategory
+)
 
-    private lateinit var prefs: RaePrefs
-    private lateinit var liveBg: LiveBgView
-    private lateinit var shizuku: ShizukuBridge
-    private lateinit var displayManager: DisplayManager
-    private lateinit var gridLayoutManager: GridLayoutManager
-    private lateinit var telemetryText: TextView
-    private lateinit var shizukuBadge: TextView
-    private lateinit var btnRes: TextView
-    private lateinit var btnScreenOff: TextView
-    private lateinit var btnWallpaper: TextView
-    private lateinit var btnHud: TextView
-    private lateinit var emptyText: TextView
-    private lateinit var recycler: RecyclerView
-    private lateinit var adapter: AppAdapter
-    private lateinit var tabGames: TextView
-    private lateinit var tabFav: TextView
-    private lateinit var tabAll: TextView
+enum class AppCategory(val title: String) {
+    ALL("Semua"),
+    GAMING("Gaming & Emu"),
+    TOOLS("System & Dev")
+}
 
-    private val bgExecutor = Executors.newSingleThreadExecutor()
-    private val uiHandler = Handler(Looper.getMainLooper())
+class MainActivity : ComponentActivity() {
 
-    private var allApps: List<AppItem> = emptyList()
-    private var searchQuery: String = ""
-    private var lastStickNavAt = 0L
-    private var receiverRegistered = false
+    private val appsState = mutableStateOf<List<DesktopAppItem>>(emptyList())
+    private val telemetryState = mutableStateOf<HardwareTelemetry?>(null)
+    private val diagnosticsDialogText = mutableStateOf<String?>(null)
 
-    private val pickVideoLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            prefs.videoUri = uri
-            prefs.wpMode = LiveBgView.Mode.VIDEO
-            applyWallpaperMode()
-            toast("Video Live Wallpaper aktif")
-        }
-    }
-
-    private val notifPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        syncSafetyNotification()
-    }
-
-    private val telemetryTick = object : Runnable {
-        override fun run() {
-            updateTelemetry()
-            uiHandler.postDelayed(this, 2500L)
-        }
-    }
-
-    private val actionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                ACTION_RESTORE_SCREEN -> restoreScreenNow()
-                ACTION_RESET_RES -> applyProfile(null)
-            }
-        }
-    }
-
-    private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) {
-            if (displayId == Display.DEFAULT_DISPLAY) return
-            updateTelemetry()
-            if (shizuku.isReady()) {
-                if (prefs.auto16x9OnHdmi && !prefs.console16x9On) {
-                    applyProfile(prefs.resProfile)
-                }
-                if (prefs.autoScreenOffOnHdmi && !prefs.screenOffOn) {
-                    setScreenOff(true)
-                }
-            }
-            toast("Monitor eksternal terhubung")
-        }
-
-        override fun onDisplayChanged(displayId: Int) {
-            updateTelemetry()
-        }
-
-        override fun onDisplayRemoved(displayId: Int) {
-            val hasExternal = hasExternalDisplay()
-            updateTelemetry()
-            if (!hasExternal && shizuku.isReady()) {
-                if (prefs.console16x9On) applyProfile(null)
-                if (prefs.screenOffOn) setScreenOff(false)
-            }
-        }
-    }
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Permission handled gracefully */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        prefs = RaePrefs(this)
-        shizuku = ShizukuBridge(this, prefs) {
-            updateShizukuBadge()
-            syncSafetyNotification()
-        }
-        shizuku.init()
-
-        displayManager = getSystemService(DISPLAY_SERVICE) as DisplayManager
-        displayManager.registerDisplayListener(displayListener, uiHandler)
-        registerSafetyReceiver()
-        ensureNotificationChannel()
-
+        // Prevent desktop launcher exit on accidental back press
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (searchQuery.isNotEmpty()) {
-                    searchQuery = ""
-                    renderFilteredApps(focusFirst = true)
-                    toast("Filter pencarian dibersihkan")
-                } else if (recycler.hasFocus()) {
-                    btnRes.requestFocus()
-                } else {
-                    recycler.post { recycler.getChildAt(0)?.requestFocus() }
-                }
+                // Intentionally retained as desktop root
             }
         })
 
-        setupImmersive()
-        buildUi()
-        applyWallpaperMode()
-        updateShizukuBadge()
-        updateToggleLabels()
-        loadAppsAsync()
+        requestPostNotificationsIfNeeded()
+        ShizukuBridge.init()
+        loadInstalledAppsSafe()
+        startTelemetryMonitor()
+
+        setContent {
+            RaeSuperDexTheme {
+                val apps by appsState
+                val telemetry by telemetryState
+                val diagnostics by diagnosticsDialogText
+                val shizukuStatus by ShizukuBridge.status.collectAsState()
+                val innerScreenOff by ShizukuBridge.innerScreenOff.collectAsState()
+                val statusLog by ShizukuBridge.lastLog.collectAsState()
+                val hudActive by CursorOverlayService.hudEnabled.collectAsState()
+                val cursorActive by CursorOverlayService.cursorEnabled.collectAsState()
+
+                RaeDesktopScreen(
+                    apps = apps,
+                    telemetry = telemetry,
+                    shizukuStatus = shizukuStatus,
+                    innerScreenOff = innerScreenOff,
+                    statusLog = statusLog,
+                    hudActive = hudActive,
+                    cursorActive = cursorActive,
+                    diagnosticsText = diagnostics,
+                    onDismissDiagnostics = { diagnosticsDialogText.value = null },
+                    onShizukuHeaderClick = { ShizukuBridge.requestPermissionOrBind() },
+                    onToggleInnerScreen = { ShizukuBridge.togglePhysicalInnerScreen() },
+                    onToggleHud = {
+                        if (ensureOverlayPermission()) {
+                            CursorOverlayService.startCommand(
+                                this,
+                                CursorOverlayService.ACTION_TOGGLE_HUD
+                            )
+                        }
+                    },
+                    onToggleCursor = {
+                        if (ensureOverlayPermission()) {
+                            CursorOverlayService.startCommand(
+                                this,
+                                CursorOverlayService.ACTION_TOGGLE_CURSOR
+                            )
+                        }
+                    },
+                    onResetCursor = {
+                        CursorOverlayService.startCommand(
+                            this,
+                            CursorOverlayService.ACTION_RESET_CURSOR
+                        )
+                    },
+                    onApplyResolution = { w, h, dpi ->
+                        ShizukuBridge.applyResolution(w, h, dpi)
+                    },
+                    onResetResolution = {
+                        ShizukuBridge.resetResolution()
+                    },
+                    onOpenDiagnostics = {
+                        ShizukuBridge.fetchDiagnostics { info ->
+                            if (!isDestroyed && !isFinishing) {
+                                diagnosticsDialogText.value = info
+                            }
+                        }
+                    },
+                    onRefreshApps = { loadInstalledAppsSafe() },
+                    onLaunchApp = { pkg -> launchPackageSafe(pkg) }
+                )
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        setupImmersive()
-        liveBg.resumeRender()
-        uiHandler.removeCallbacks(telemetryTick)
-        uiHandler.post(telemetryTick)
-        updateShizukuBadge()
-        updateToggleLabels()
-        syncSafetyNotification()
-    }
-
-    override fun onPause() {
-        liveBg.pauseRender()
-        uiHandler.removeCallbacks(telemetryTick)
-        super.onPause()
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        setupImmersive()
-        val targetSpan = calcSpanCount(newConfig.screenWidthDp)
-        if (::gridLayoutManager.isInitialized && gridLayoutManager.spanCount != targetSpan) {
-            gridLayoutManager.spanCount = targetSpan
-            recycler.requestLayout()
+        if (!isDestroyed && !isFinishing) {
+            ShizukuBridge.refreshState()
         }
-        updateTelemetry()
     }
 
-    override fun onDestroy() {
-        uiHandler.removeCallbacks(telemetryTick)
-        runCatching { displayManager.unregisterDisplayListener(displayListener) }
-        if (receiverRegistered) {
-            runCatching { unregisterReceiver(actionReceiver) }
-            receiverRegistered = false
-        }
-        shizuku.release()
-        bgExecutor.shutdownNow()
-        super.onDestroy()
-    }
-
-    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
-        if ((ev.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
-            ev.action == MotionEvent.ACTION_MOVE
-        ) {
-            val now = SystemClock.uptimeMillis()
-            val device = ev.device
-            val lx = getCenteredAxis(ev, device, MotionEvent.AXIS_X)
-            val ly = getCenteredAxis(ev, device, MotionEvent.AXIS_Y)
-            val ry = getCenteredAxis(ev, device, MotionEvent.AXIS_RZ)
-
-            if (kotlin.math.abs(ry) > 0.55f) {
-                recycler.scrollBy(0, (ry * dp(26)).toInt())
-                return true
-            }
-
-            if (now - lastStickNavAt >= 175L) {
-                val dpadCode = when {
-                    lx < -0.55f -> KeyEvent.KEYCODE_DPAD_LEFT
-                    lx > 0.55f -> KeyEvent.KEYCODE_DPAD_RIGHT
-                    ly < -0.55f -> KeyEvent.KEYCODE_DPAD_UP
-                    ly > 0.55f -> KeyEvent.KEYCODE_DPAD_DOWN
-                    else -> 0
-                }
-                if (dpadCode != 0) {
-                    lastStickNavAt = now
-                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, dpadCode, 0))
-                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, dpadCode, 0))
-                    return true
-                }
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        return super.dispatchGenericMotionEvent(ev)
     }
 
-    private fun getCenteredAxis(ev: MotionEvent, device: InputDevice?, axis: Int): Float {
-        val value = ev.getAxisValue(axis)
-        val flat = device?.getMotionRange(axis, ev.source)?.flat ?: 0.15f
-        return if (kotlin.math.abs(value) > flat.coerceAtLeast(0.15f)) value else 0f
-    }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (event?.repeatCount == 0) {
-            when (keyCode) {
-                KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_F2 -> {
-                    cycleResolution(); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_F3 -> {
-                    toggleScreenOff(); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_F4 -> {
-                    cycleWallpaper(); return true
-                }
-                KeyEvent.KEYCODE_F5 -> {
-                    loadAppsAsync(); toast("Daftar aplikasi disegarkan"); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_F8 -> {
-                    toggleCursor(); return true
-                }
-                KeyEvent.KEYCODE_F9 -> {
-                    toggleHud(); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_F10 -> {
-                    showSettingsDialog(); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_SLASH -> {
-                    showSearchDialog(); return true
-                }
-                KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_MENU -> {
-                    getFocusedAppItem()?.let { showAppActionDialog(it) } ?: showSettingsDialog()
-                    return true
-                }
-                KeyEvent.KEYCODE_F7 -> {
-                    cycleFilterTab(); return true
-                }
-            }
-        }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    private fun getFocusedAppItem(): AppItem? {
-        val focused = currentFocus ?: return null
-        val holder = runCatching { recycler.findContainingViewHolder(focused) }.getOrNull() ?: return null
-        val pos = holder.bindingAdapterPosition
-        return if (pos != RecyclerView.NO_POSITION) adapter.getItemAt(pos) else null
-    }
-
-    private fun setupImmersive() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-    }
-
-    private fun buildUi() {
-        val root = FrameLayout(this)
-
-        liveBg = LiveBgView(this)
-        liveBg.onVideoFallback = {
-            prefs.wpMode = LiveBgView.Mode.TACTICAL
-            prefs.videoUri = null
-            updateToggleLabels()
-            toast("Video gagal diputar → kembali ke TACTICAL")
-        }
-        root.addView(liveBg, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(8))
-        }
-
-        // Top Bar
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val brand = TextView(this).apply {
-            val s = SpannableString("RAESUPERDEX")
-            s.setSpan(ForegroundColorSpan(Color.parseColor("#FF6A00")), 3, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            text = s
-            setTextColor(Color.parseColor("#F2F2F5"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            letterSpacing = 0.08f
-        }
-        topBar.addView(brand)
-
-        topBar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-
-        telemetryText = TextView(this).apply {
-            setTextColor(Color.parseColor("#B8B8C2"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(10), dp(5), dp(10), dp(5))
-            background = chipBg(false)
-            isSingleLine = true
-        }
-        topBar.addView(telemetryText)
-
-        shizukuBadge = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = Typeface.DEFAULT_BOLD
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(10), dp(5), dp(10), dp(5))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
-            setOnClickListener {
-                if (!shizuku.isAvailable()) {
-                    toast("Jalankan aplikasi Shizuku terlebih dahulu")
-                } else {
-                    shizuku.requestPermission()
-                }
-            }
-            setOnFocusChangeListener { v, focused ->
-                v.background = chipBg(focused)
-            }
-        }
-        topBar.addView(shizukuBadge)
-        col.addView(topBar)
-
-        // Action Bar
-        val scrollActions = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8); bottomMargin = dp(6) }
-        }
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        btnRes = makeActionButton("RES [X]") { cycleResolution() }
-        btnScreenOff = makeActionButton("SCREEN OFF [LB/F3]") { toggleScreenOff() }
-        btnWallpaper = makeActionButton("WP [Y/F4]") { cycleWallpaper() }
-        val btnPickMp4 = makeActionButton("MP4") { pickVideoLauncher.launch(arrayOf("video/*")) }
-        val btnCursor = makeActionButton("CURSOR [RB/F8]") { toggleCursor() }
-        btnHud = makeActionButton("HUD [F9]") { toggleHud() }
-        val btnSearch = makeActionButton("CARI [F1]") { showSearchDialog() }
-        val btnSettings = makeActionButton("MENU [START/F10]") { showSettingsDialog() }
-
-        listOf(btnRes, btnScreenOff, btnWallpaper, btnPickMp4, btnCursor, btnHud, btnSearch, btnSettings).forEach {
-            actionRow.addView(it)
-        }
-        scrollActions.addView(actionRow)
-        col.addView(scrollActions)
-
-        // Filter Tabs
-        val filterRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(4) }
-        }
-        tabGames = makeFilterTab("GAMES") { setFilterTab(FilterTab.GAMES) }
-        tabFav = makeFilterTab("FAV") { setFilterTab(FilterTab.FAV) }
-        tabAll = makeFilterTab("ALL") { setFilterTab(FilterTab.ALL) }
-        filterRow.addView(tabGames)
-        filterRow.addView(tabFav)
-        filterRow.addView(tabAll)
-
-        val rightHint = TextView(this).apply {
-            text = "Tahan A / Enter / L3: Menu App"
-            setTextColor(Color.parseColor("#888894"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        filterRow.addView(rightHint)
-        col.addView(filterRow)
-
-        // App Grid Container
-        val gridWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        }
-
-        val spanCount = calcSpanCount(resources.configuration.screenWidthDp)
-        gridLayoutManager = GridLayoutManager(this, spanCount)
-        adapter = AppAdapter(
-            onLaunch = { item -> launchApp(item) },
-            onLongAction = { item -> showAppActionDialog(item) }
+    private fun ensureOverlayPermission(): Boolean {
+        if (Settings.canDrawOverlays(this)) return true
+        Toast.makeText(
+            this,
+            "Aktifkan izin 'Muncul di atas aplikasi lain' untuk raesuperDex",
+            Toast.LENGTH_LONG
+        ).show()
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
         )
-        recycler = RecyclerView(this).apply {
-            layoutManager = gridLayoutManager
-            adapter = this@MainActivity.adapter
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            itemAnimator = null
-            setItemViewCacheSize(24)
-        }
-        gridWrap.addView(recycler)
-
-        emptyText = TextView(this).apply {
-            text = "Tidak ada aplikasi di filter ini."
-            setTextColor(Color.parseColor("#9A9AA8"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-        gridWrap.addView(emptyText)
-        col.addView(gridWrap)
-
-        val hints = TextView(this).apply {
-            text = "[D-pad/Analog/Panah] Gerak  [A/Enter] Buka  [Select+Start/F8] Kursor  [L3+R3/F9] HUD  [Start/F10] Menu"
-            setTextColor(Color.parseColor("#888894"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(2))
-        }
-        col.addView(hints)
-
-        root.addView(col, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        setContentView(root)
-        updateTabStyles()
+        startActivity(intent)
+        return false
     }
 
-    private fun calcSpanCount(widthDp: Int): Int =
-        (widthDp / 140).coerceAtLeast(3).coerceAtMost(8)
-
-    private fun makeActionButton(label: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            setTextColor(Color.parseColor("#F2F2F5"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.DEFAULT_BOLD
-            isFocusable = true
-            isFocusableInTouchMode = false
-            isClickable = true
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-            background = chipBg(false)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = dp(7) }
-            setOnClickListener { onClick() }
-            setOnFocusChangeListener { v, focused ->
-                v.background = chipBg(focused)
-                (v as TextView).setTextColor(Color.parseColor(if (focused) "#FF6A00" else "#F2F2F5"))
+    private fun startTelemetryMonitor() {
+        lifecycleScope.launch {
+            while (isActive && !isDestroyed && !isFinishing) {
+                val snapshot = withContext(Dispatchers.IO) {
+                    TelemetryHelper.readTelemetry(applicationContext)
+                }
+                if (!isDestroyed && !isFinishing) {
+                    telemetryState.value = snapshot
+                }
+                delay(2000L)
             }
         }
     }
 
-    private fun makeFilterTab(label: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = Typeface.DEFAULT_BOLD
-            isFocusable = true
-            isFocusableInTouchMode = false
-            isClickable = true
-            setPadding(dp(12), dp(5), dp(12), dp(5))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = dp(6) }
-            setOnClickListener { onClick() }
-            setOnFocusChangeListener { _, _ -> updateTabStyles() }
-        }
-    }
-
-    private fun chipBg(focused: Boolean): GradientDrawable {
-        return GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
-            setColor(Color.parseColor(if (focused) "#221810" else "#CC17171D"))
-            setStroke(
-                dp(if (focused) 2 else 1),
-                Color.parseColor(if (focused) "#FF6A00" else "#2C2C36")
-            )
-        }
-    }
-
-    private fun updateTabStyles() {
-        val activeTab = prefs.filterTab
-        val pairs = listOf(
-            tabGames to FilterTab.GAMES,
-            tabFav to FilterTab.FAV,
-            tabAll to FilterTab.ALL
-        )
-        pairs.forEach { (tv, tab) ->
-            val selected = tab == activeTab
-            val focused = tv.isFocused
-            tv.setTextColor(
-                Color.parseColor(
-                    when {
-                        selected && !focused -> "#0B0B0D"
-                        focused -> "#FF6A00"
-                        else -> "#C4C4D0"
-                    }
-                )
-            )
-            tv.background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(
-                    Color.parseColor(
-                        when {
-                            focused -> "#221810"
-                            selected -> "#FF6A00"
-                            else -> "#AA15151B"
-                        }
+    private fun loadInstalledAppsSafe() {
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val pm = packageManager
+                val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                }
+                val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(
+                        mainIntent,
+                        PackageManager.ResolveInfoFlags.of(0L)
                     )
-                )
-                setStroke(
-                    dp(if (focused) 2 else 1),
-                    Color.parseColor(if (focused || selected) "#FF6A00" else "#2A2A34")
-                )
-            }
-        }
-    }
-
-    private fun setFilterTab(tab: FilterTab) {
-        prefs.filterTab = tab
-        updateTabStyles()
-        renderFilteredApps(focusFirst = false)
-    }
-
-    private fun cycleFilterTab() {
-        val next = when (prefs.filterTab) {
-            FilterTab.GAMES -> FilterTab.FAV
-            FilterTab.FAV -> FilterTab.ALL
-            FilterTab.ALL -> FilterTab.GAMES
-        }
-        setFilterTab(next)
-        toast("Tab: ${next.label}")
-    }
-
-    private fun loadAppsAsync() {
-        if (bgExecutor.isShutdown) return
-        bgExecutor.execute {
-            val pm = packageManager
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val resolves = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.queryIntentActivities(intent, 0)
+                    pm.queryIntentActivities(mainIntent, 0)
                 }
-            }.getOrDefault(emptyList())
 
-            val favs = prefs.favorites
-            val forcedGames = prefs.forcedGames
-            val lastPkg = prefs.lastLaunchedPkg
-            val gameKeywords = listOf(
-                "winlator", "monsterhunter", "outlanders", "mho", "mobile.legends",
-                "deltaforce", "hok", "ppsspp", "aethersx", "nethersx", "dolphin",
-                "retroarch", "citra", "yuzu", "sudachi", "duckstation", "vita3k",
-                "moonlight", "sunshine", "chiaki", "psplay", "steam"
+                resolveInfos
+                    .asSequence()
+                    .filter { it.activityInfo.packageName != packageName }
+                    .distinctBy { it.activityInfo.packageName }
+                    .map { info ->
+                        val pkg = info.activityInfo.packageName
+                        val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifBlank { pkg }
+                        val iconBitmap = drawableToImageBitmap(info.loadIcon(pm))
+                        DesktopAppItem(
+                            label = label,
+                            packageName = pkg,
+                            icon = iconBitmap,
+                            category = classifyPackage(pkg, label)
+                        )
+                    }
+                    .sortedBy { it.label.lowercase(Locale.US) }
+                    .toList()
+            }
+
+            // Lifecycle guard prevents state writes on destroyed Activity
+            if (!isDestroyed && !isFinishing) {
+                appsState.value = loaded
+            }
+        }
+    }
+
+    private fun classifyPackage(pkg: String, label: String): AppCategory {
+        val lower = "$pkg $label".lowercase(Locale.US)
+        return when {
+            lower.contains("winlator") ||
+                lower.contains("legends") ||
+                lower.contains("monster") ||
+                lower.contains("game") ||
+                lower.contains("delta") ||
+                lower.contains("ppsspp") ||
+                lower.contains("dolphin") ||
+                lower.contains("aether") ||
+                lower.contains("moonlight") -> AppCategory.GAMING
+
+            lower.contains("termux") ||
+                lower.contains("shizuku") ||
+                lower.contains("settings") ||
+                lower.contains("adb") ||
+                lower.contains("files") ||
+                lower.contains("monitor") ||
+                lower.contains("cpu") -> AppCategory.TOOLS
+
+            else -> AppCategory.ALL
+        }
+    }
+
+    private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            return drawable.bitmap.asImageBitmap()
+        }
+        val w = drawable.intrinsicWidth.coerceIn(48, 128)
+        val h = drawable.intrinsicHeight.coerceIn(48, 128)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap.asImageBitmap()
+    }
+
+    private fun launchPackageSafe(pkg: String) {
+        if (isDestroyed || isFinishing) return
+        try {
+            val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launchIntent)
+            } else {
+                Toast.makeText(this, "Tidak bisa membuka $pkg", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@Composable
+private fun RaeDesktopScreen(
+    apps: List<DesktopAppItem>,
+    telemetry: HardwareTelemetry?,
+    shizukuStatus: ShizukuStatus,
+    innerScreenOff: Boolean,
+    statusLog: String,
+    hudActive: Boolean,
+    cursorActive: Boolean,
+    diagnosticsText: String?,
+    onDismissDiagnostics: () -> Unit,
+    onShizukuHeaderClick: () -> Unit,
+    onToggleInnerScreen: () -> Unit,
+    onToggleHud: () -> Unit,
+    onToggleCursor: () -> Unit,
+    onResetCursor: () -> Unit,
+    onApplyResolution: (Int, Int, Int) -> Unit,
+    onResetResolution: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onRefreshApps: () -> Unit,
+    onLaunchApp: (String) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(AppCategory.ALL) }
+    var ecoStaticBg by remember { mutableStateOf(false) }
+    var showResolutionDialog by remember { mutableStateOf(false) }
+    var clockText by remember { mutableStateOf("--:--") }
+
+    LaunchedEffect(Unit) {
+        val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+        while (true) {
+            clockText = fmt.format(Date())
+            delay(1000L)
+        }
+    }
+
+    val filteredApps = remember(apps, searchQuery, selectedCategory) {
+        apps.filter { item ->
+            val matchesCat = selectedCategory == AppCategory.ALL || item.category == selectedCategory
+            val matchesQuery = searchQuery.isBlank() ||
+                item.label.contains(searchQuery, ignoreCase = true) ||
+                item.packageName.contains(searchQuery, ignoreCase = true)
+            matchesCat && matchesQuery
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiveBgView(ecoStaticMode = ecoStaticBg)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+        ) {
+            // 1. Tactical Top Header with Shizuku Quick-Control & Telemetry
+            TacticalHeaderBar(
+                clockText = clockText,
+                telemetry = telemetry,
+                shizukuStatus = shizukuStatus,
+                innerScreenOff = innerScreenOff,
+                hudActive = hudActive,
+                cursorActive = cursorActive,
+                onShizukuClick = onShizukuHeaderClick,
+                onToggleInnerScreen = onToggleInnerScreen,
+                onToggleHud = onToggleHud,
+                onToggleCursor = onToggleCursor,
+                onOpenResolution = { showResolutionDialog = true },
+                onOpenDiagnostics = onOpenDiagnostics
             )
 
-            val list = resolves
-                .mapNotNull { ri ->
-                    val ai = ri.activityInfo?.applicationInfo ?: return@mapNotNull null
-                    val pkg = ai.packageName
-                    if (pkg == packageName) return@mapNotNull null
-                    val label = runCatching { ri.loadLabel(pm)?.toString() }.getOrNull() ?: pkg
-                    val icon = runCatching { ri.loadIcon(pm) }.getOrNull() ?: return@mapNotNull null
-                    val lowerPkg = pkg.lowercase(Locale.US)
-                    val lowerLabel = label.lowercase(Locale.US)
-                    val isGame = forcedGames.contains(pkg) ||
-                        ai.category == ApplicationInfo.CATEGORY_GAME ||
-                        gameKeywords.any { lowerPkg.contains(it) || lowerLabel.contains(it) }
-                    AppItem(
-                        label = label,
-                        pkg = pkg,
-                        icon = icon,
-                        isGame = isGame,
-                        isFav = favs.contains(pkg),
-                        isLast = pkg == lastPkg
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 2. Search + Category Filter + Quick Action Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "Cari aplikasi / emulator / package...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = RaeTextMuted
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            tint = RaeOrange
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear",
+                                    tint = RaeTextSecondary
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = RaeSurfaceCard,
+                        unfocusedContainerColor = RaeSurfaceDark,
+                        focusedBorderColor = RaeOrange,
+                        unfocusedBorderColor = RaeBorderSubtle,
+                        focusedTextColor = RaeTextPrimary,
+                        unfocusedTextColor = RaeTextPrimary
+                    )
+                )
+
+                AppCategory.entries.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat.title, style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = RaeOrange,
+                            selectedLabelColor = Color.Black,
+                            containerColor = RaeSurfaceCard,
+                            labelColor = RaeTextSecondary
+                        )
                     )
                 }
-                .distinctBy { it.pkg }
-                .sortedWith(
-                    compareByDescending<AppItem> { it.isLast }
-                        .thenByDescending { it.isFav }
-                        .thenByDescending { it.isGame }
-                        .thenBy { it.label.lowercase(Locale.US) }
-                )
 
-            uiHandler.post {
-                allApps = list
-                renderFilteredApps(focusFirst = true)
+                IconButton(
+                    onClick = onRefreshApps,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(RaeSurfaceCard)
+                        .border(1.dp, RaeBorderSubtle, RoundedCornerShape(10.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh Apps",
+                        tint = RaeTextPrimary
+                    )
+                }
             }
-        }
-    }
 
-    private fun refreshFlagsAndRender() {
-        val favs = prefs.favorites
-        val forcedGames = prefs.forcedGames
-        val lastPkg = prefs.lastLaunchedPkg
-        allApps = allApps
-            .map {
-                val baseGame = forcedGames.contains(it.pkg) || it.isGame
-                it.copy(
-                    isFav = favs.contains(it.pkg),
-                    isGame = if (forcedGames.contains(it.pkg)) true else baseGame,
-                    isLast = it.pkg == lastPkg
-                )
-            }
-            .sortedWith(
-                compareByDescending<AppItem> { it.isLast }
-                    .thenByDescending { it.isFav }
-                    .thenByDescending { it.isGame }
-                    .thenBy { it.label.lowercase(Locale.US) }
-            )
-        renderFilteredApps(focusFirst = false)
-    }
+            Spacer(modifier = Modifier.height(12.dp))
 
-    private fun renderFilteredApps(focusFirst: Boolean) {
-        val q = searchQuery.trim().lowercase(Locale.US)
-        val tab = prefs.filterTab
-        val filtered = allApps.filter { item ->
-            val tabOk = when (tab) {
-                FilterTab.GAMES -> item.isGame
-                FilterTab.FAV -> item.isFav
-                FilterTab.ALL -> true
-            }
-            val qOk = q.isEmpty() ||
-                item.label.lowercase(Locale.US).contains(q) ||
-                item.pkg.lowercase(Locale.US).contains(q)
-            tabOk && qOk
-        }
-        adapter.submitList(filtered)
-        emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        emptyText.text = when {
-            q.isNotEmpty() -> "Tidak ditemukan hasil untuk \"$searchQuery\"."
-            tab == FilterTab.FAV -> "Belum ada favorit. Tahan A / Enter / L3 pada kartu app."
-            else -> "Tidak ada aplikasi di filter ini."
-        }
-        if (focusFirst && filtered.isNotEmpty()) {
-            recycler.post { recycler.getChildAt(0)?.requestFocus() }
-        }
-    }
-
-    private fun launchApp(item: AppItem) {
-        prefs.lastLaunchedPkg = item.pkg
-        if (item.isGame && prefs.autoGamePerfMode && shizuku.isReady()) {
-            shizuku.applyGamePerfHintAsync(item.pkg)
-        }
-        val launchIntent = packageManager.getLaunchIntentForPackage(item.pkg)
-        if (launchIntent == null) {
-            toast("Tidak bisa membuka ${item.label}")
-            return
-        }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(launchIntent) }
-            .onSuccess { refreshFlagsAndRender() }
-            .onFailure { toast("Gagal membuka: ${it.message}") }
-    }
-
-    private fun cycleResolution() {
-        if (!ensureShizuku()) return
-        val next: ResProfile? = when {
-            !prefs.console16x9On -> ResProfile.FHD_1080
-            prefs.resProfile == ResProfile.FHD_1080 -> ResProfile.QHD_1440
-            prefs.resProfile == ResProfile.QHD_1440 -> ResProfile.HD_720
-            else -> null
-        }
-        applyProfile(next)
-    }
-
-    private fun applyProfile(profile: ResProfile?) {
-        if (!ensureShizuku()) return
-        shizuku.applyProfileAsync(profile) { ok, msg ->
-            if (ok) {
-                if (profile != null) {
-                    prefs.resProfile = profile
-                    prefs.console16x9On = true
+            // 3. Desktop App Grid (Optimized for wide DeX monitors & D-pad/Mouse)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                color = RaeSurfaceDark.copy(alpha = 0.86f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, RaeBorderSubtle)
+            ) {
+                if (filteredApps.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (apps.isEmpty()) "Memuat daftar aplikasi..." else "Tidak ada aplikasi yang cocok",
+                            color = RaeTextSecondary,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 } else {
-                    prefs.console16x9On = false
-                }
-                maybeRequestNotifPermission()
-                syncSafetyNotification()
-            }
-            updateToggleLabels()
-            toast(msg)
-        }
-    }
-
-    private fun toggleScreenOff() {
-        setScreenOff(!prefs.screenOffOn)
-    }
-
-    private fun setScreenOff(off: Boolean) {
-        if (!ensureShizuku()) return
-        shizuku.setScreenOffAsync(off) { res, msg ->
-            when (res) {
-                ScreenOffResult.DISPLAY_OFF -> {
-                    prefs.screenOffOn = true
-                    prefs.screenOffDimFallback = false
-                    maybeRequestNotifPermission()
-                }
-                ScreenOffResult.DIM_FALLBACK -> {
-                    prefs.screenOffOn = true
-                    prefs.screenOffDimFallback = true
-                    maybeRequestNotifPermission()
-                }
-                ScreenOffResult.DISPLAY_ON,
-                ScreenOffResult.BRIGHTNESS_RESTORED -> {
-                    prefs.screenOffOn = false
-                    prefs.screenOffDimFallback = false
-                }
-                ScreenOffResult.FAILED -> {
-                    // Keep existing state honest
-                }
-            }
-            syncSafetyNotification()
-            updateToggleLabels()
-            toast(msg)
-        }
-    }
-
-    private fun restoreScreenNow() {
-        if (shizuku.isReady()) {
-            setScreenOff(false)
-        } else {
-            toast("Aktifkan Shizuku untuk menyalakan layar")
-        }
-    }
-
-    private fun cycleWallpaper() {
-        val next = when (prefs.wpMode) {
-            LiveBgView.Mode.TACTICAL -> if (prefs.videoUri != null) LiveBgView.Mode.VIDEO else LiveBgView.Mode.SYSTEM
-            LiveBgView.Mode.VIDEO -> LiveBgView.Mode.SYSTEM
-            LiveBgView.Mode.SYSTEM -> LiveBgView.Mode.OFF
-            LiveBgView.Mode.OFF -> LiveBgView.Mode.TACTICAL
-        }
-        prefs.wpMode = next
-        applyWallpaperMode()
-        toast("Wallpaper: ${next.name}")
-    }
-
-    private fun applyWallpaperMode() {
-        val mode = prefs.wpMode
-        if (mode == LiveBgView.Mode.SYSTEM) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Color.parseColor("#0B0B0D")))
-        }
-        liveBg.configure(mode, prefs.videoUri)
-        updateToggleLabels()
-    }
-
-    private fun toggleCursor() {
-        val svc = CursorOverlayService.instance
-        if (svc != null) {
-            svc.toggleCursor()
-        } else {
-            toast("Aktifkan 'raesuperDex' di Pengaturan Aksesibilitas")
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-    }
-
-    private fun toggleHud() {
-        val svc = CursorOverlayService.instance
-        if (svc != null) {
-            svc.toggleHud()
-            updateToggleLabels()
-        } else {
-            toast("Aktifkan 'raesuperDex' di Aksesibilitas untuk Mini Gaming HUD")
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-    }
-
-    private fun showSearchDialog() {
-        val input = EditText(this).apply {
-            setText(searchQuery)
-            hint = "Ketik nama game / paket..."
-            setTextColor(Color.parseColor("#F2F2F5"))
-            setHintTextColor(Color.parseColor("#7A7A88"))
-            setSingleLine(true)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = chipBg(true)
-        }
-        val dialog = buildStyledDialog("CARI APLIKASI / GAME", input)
-            .setPositiveButton("BUKA / TERAPKAN") { _, _ ->
-                searchQuery = input.text?.toString().orEmpty()
-                renderFilteredApps(focusFirst = true)
-            }
-            .setNeutralButton("BERSIHKAN") { _, _ ->
-                searchQuery = ""
-                renderFilteredApps(focusFirst = true)
-            }
-            .setNegativeButton("TUTUP", null)
-            .create()
-
-        input.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                searchQuery = s?.toString().orEmpty()
-                renderFilteredApps(focusFirst = false)
-            }
-            override fun afterTextChanged(s: Editable?) {}
-        })
-        input.setOnEditorActionListener { _, _, _ ->
-            dialog.dismiss()
-            val first = adapter.getItemAt(0)
-            if (first != null && searchQuery.isNotBlank()) launchApp(first)
-            true
-        }
-        styleAndShow(dialog)
-        input.requestFocus()
-    }
-
-    private fun showAppActionDialog(item: AppItem) {
-        val favLabel = if (item.isFav) "Hapus dari Favorit (★)" else "Tambahkan ke Favorit (★)"
-        val gameLabel = if (prefs.forcedGames.contains(item.pkg)) {
-            "Hapus tanda Game manual"
-        } else {
-            "Tandai sebagai GAME"
-        }
-        val options = arrayOf(
-            "Buka ${item.label}",
-            favLabel,
-            gameLabel,
-            "Info Aplikasi Android"
-        )
-        val dialog = buildStyledDialog(item.label, null)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> launchApp(item)
-                    1 -> {
-                        val added = prefs.toggleFavorite(item.pkg)
-                        refreshFlagsAndRender()
-                        toast(if (added) "Ditambah ke Favorit" else "Dihapus dari Favorit")
-                    }
-                    2 -> {
-                        val added = prefs.toggleForcedGame(item.pkg)
-                        loadAppsAsync()
-                        toast(if (added) "Ditandai sebagai GAME" else "Tanda GAME manual dihapus")
-                    }
-                    3 -> {
-                        runCatching {
-                            startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.fromParts("package", item.pkg, null)
-                                }
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 112.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            DesktopAppTile(
+                                app = app,
+                                onClick = { onLaunchApp(app.packageName) }
                             )
                         }
                     }
                 }
             }
-            .setNegativeButton("BATAL", null)
-            .create()
-        styleAndShow(dialog)
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 4. Bottom Tactical Status & Quick Utility Dock
+            BottomTacticalDock(
+                statusLog = statusLog,
+                ecoStaticBg = ecoStaticBg,
+                cursorActive = cursorActive,
+                onToggleEcoBg = { ecoStaticBg = !ecoStaticBg },
+                onResetCursor = onResetCursor,
+                onOpenSystemSettings = { onLaunchApp("com.android.settings") },
+                onOpenTermux = { onLaunchApp("com.termux") },
+                onOpenShizukuApp = { onLaunchApp("moe.shizuku.privileged.api") }
+            )
+        }
     }
 
-    private fun showSettingsDialog() {
-        val scroll = ScrollView(this)
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-        }
-        scroll.addView(body)
-
-        val dialogHolder = arrayOfNulls<AlertDialog>(1)
-
-        fun addRow(label: String, onClick: (TextView) -> Unit) {
-            val tv = makeActionButton(label) { }
-            tv.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
-            tv.setOnClickListener { onClick(tv) }
-            body.addView(tv)
-        }
-
-        addRow("Auto 16:9 saat HDMI colok: ${onOff(prefs.auto16x9OnHdmi)}") { tv ->
-            prefs.auto16x9OnHdmi = !prefs.auto16x9OnHdmi
-            tv.text = "Auto 16:9 saat HDMI colok: ${onOff(prefs.auto16x9OnHdmi)}"
-        }
-        addRow("Auto Screen-Off saat HDMI colok: ${onOff(prefs.autoScreenOffOnHdmi)}") { tv ->
-            prefs.autoScreenOffOnHdmi = !prefs.autoScreenOffOnHdmi
-            tv.text = "Auto Screen-Off saat HDMI colok: ${onOff(prefs.autoScreenOffOnHdmi)}"
-        }
-        addRow("Auto Game Performance Mode: ${onOff(prefs.autoGamePerfMode)}") { tv ->
-            prefs.autoGamePerfMode = !prefs.autoGamePerfMode
-            tv.text = "Auto Game Performance Mode: ${onOff(prefs.autoGamePerfMode)}"
-        }
-        addRow("Preset Resolusi Default: ${prefs.resProfile.label}") { tv ->
-            val next = when (prefs.resProfile) {
-                ResProfile.FHD_1080 -> ResProfile.QHD_1440
-                ResProfile.QHD_1440 -> ResProfile.HD_720
-                ResProfile.HD_720 -> ResProfile.FHD_1080
+    if (showResolutionDialog) {
+        ResolutionPresetsDialog(
+            onDismiss = { showResolutionDialog = false },
+            onSelectPreset = { w, h, dpi ->
+                onApplyResolution(w, h, dpi)
+                showResolutionDialog = false
+            },
+            onReset = {
+                onResetResolution()
+                showResolutionDialog = false
             }
-            prefs.resProfile = next
-            tv.text = "Preset Resolusi Default: ${next.label}"
-        }
-        addRow("Posisi Mini Gaming HUD: ${prefs.hudPos.label}") { tv ->
-            val next = when (prefs.hudPos) {
-                HudPos.TOP_RIGHT -> HudPos.TOP_LEFT
-                HudPos.TOP_LEFT -> HudPos.BOT_RIGHT
-                HudPos.BOT_RIGHT -> HudPos.BOT_LEFT
-                HudPos.BOT_LEFT -> HudPos.TOP_RIGHT
+        )
+    }
+
+    if (diagnosticsText != null) {
+        AlertDialog(
+            onDismissRequest = onDismissDiagnostics,
+            containerColor = RaeSurfaceCard,
+            title = {
+                Text(
+                    text = "Diagnostik Sistem & Shizuku",
+                    color = RaeOrange,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    text = diagnosticsText,
+                    color = RaeTextPrimary,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissDiagnostics) {
+                    Text("TUTUP", color = RaeOrange)
+                }
             }
-            prefs.hudPos = next
-            CursorOverlayService.instance?.refreshHudConfig()
-            tv.text = "Posisi Mini Gaming HUD: ${next.label}"
-        }
-        addRow("Kecepatan Kursor Virtual: ${prefs.cursorSpeed.label}") { tv ->
-            val next = when (prefs.cursorSpeed) {
-                CursorSpeed.FINE -> CursorSpeed.MED
-                CursorSpeed.MED -> CursorSpeed.FAST
-                CursorSpeed.FAST -> CursorSpeed.FINE
-            }
-            prefs.cursorSpeed = next
-            tv.text = "Kecepatan Kursor Virtual: ${next.label}"
-        }
-        addRow("Diagnostik Display (Cek ID INTERNAL/EXTERNAL)") {
-            dialogHolder[0]?.dismiss()
-            showDiagnosticsDialog()
-        }
-        addRow("Reset Darurat (Resolusi Bawaan + Screen ON)") {
-            dialogHolder[0]?.dismiss()
-            if (shizuku.isReady()) {
-                applyProfile(null)
-                setScreenOff(false)
-            } else {
-                toast("Shizuku belum aktif")
-            }
-            prefs.hudEnabled = false
-            CursorOverlayService.instance?.refreshHudConfig()
-            updateToggleLabels()
-        }
-        addRow("Refresh Daftar Aplikasi") {
-            dialogHolder[0]?.dismiss()
-            loadAppsAsync()
-            toast("Daftar aplikasi disegarkan")
-        }
-        addRow("Buka Pengaturan Aksesibilitas") {
-            dialogHolder[0]?.dismiss()
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-        addRow("Buka Pengaturan Android") {
-            dialogHolder[0]?.dismiss()
-            runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        }
-
-        val dialog = buildStyledDialog("RAESUPERDEX v${BuildConfig.VERSION_NAME}", scroll)
-            .setNegativeButton("TUTUP", null)
-            .create()
-        dialogHolder[0] = dialog
-        styleAndShow(dialog)
+        )
     }
+}
 
-    private fun showDiagnosticsDialog() {
-        val textView = TextView(this).apply {
-            text = "Membaca status display via Shizuku..."
-            setTextColor(Color.parseColor("#E8E8F0"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-        }
-        val scroll = ScrollView(this).apply { addView(textView) }
-        val dialog = buildStyledDialog("DIAGNOSTIK DISPLAY", scroll)
-            .setPositiveButton("TUTUP", null)
-            .create()
-        styleAndShow(dialog)
-        shizuku.fetchDisplayReportAsync { report ->
-            textView.text = report
-        }
-    }
-
-    private fun buildStyledDialog(title: String, customView: View?): AlertDialog.Builder {
-        val titleView = TextView(this).apply {
-            text = title
-            setTextColor(Color.parseColor("#FF6A00"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(18), dp(16), dp(18), dp(8))
-        }
-        val builder = AlertDialog.Builder(this).setCustomTitle(titleView)
-        if (customView != null) builder.setView(customView)
-        return builder
-    }
-
-    private fun styleAndShow(dialog: AlertDialog) {
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(Color.parseColor("#141419"))
-            setStroke(dp(1), Color.parseColor("#FF6A00"))
-        })
-        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { id ->
-            dialog.getButton(id)?.apply {
-                setTextColor(Color.parseColor("#FF6A00"))
-                typeface = Typeface.DEFAULT_BOLD
-            }
-        }
-    }
-
-    private fun ensureShizuku(): Boolean {
-        if (!shizuku.isAvailable()) {
-            toast("Buka & aktifkan Shizuku dulu")
-            return false
-        }
-        if (!shizuku.hasPermission()) {
-            shizuku.requestPermission()
-            toast("Izinkan akses Shizuku terlebih dahulu")
-            return false
-        }
-        if (!shizuku.isReady()) {
-            shizuku.requestPermission()
-            toast("Menghubungkan service Shizuku, coba lagi 1 detik")
-            return false
-        }
-        return true
-    }
-
-    private fun hasExternalDisplay(): Boolean =
-        runCatching { displayManager.displays.any { it.displayId != Display.DEFAULT_DISPLAY } }.getOrDefault(false)
-
-    private fun updateShizukuBadge() {
-        val (text, color) = when {
-            shizuku.isReady() -> "SHIZUKU OK" to "#3CE07A"
-            shizuku.isAvailable() -> "IZINKAN SHIZUKU" to "#FFB020"
-            else -> "SHIZUKU OFF" to "#FF5555"
-        }
-        shizukuBadge.text = text
-        shizukuBadge.setTextColor(Color.parseColor(color))
-        shizukuBadge.background = chipBg(shizukuBadge.isFocused)
-    }
-
-    private fun updateToggleLabels() {
-        if (!::btnRes.isInitialized) return
-        btnRes.text = if (prefs.console16x9On) "${prefs.resProfile.label} [X]" else "RES OFF [X]"
-        btnScreenOff.text = if (prefs.screenOffOn) "SCREEN ON [LB/F3]" else "SCREEN OFF [LB/F3]"
-        btnWallpaper.text = "WP: ${prefs.wpMode.name} [Y]"
-        val hudOn = CursorOverlayService.hudActive || prefs.hudEnabled
-        btnHud.text = if (hudOn) "HUD ON [F9]" else "HUD OFF [F9]"
-    }
-
-    private fun updateTelemetry() {
-        val snap = TelemetryHelper.sample(this)
-        telemetryText.text = snap.formatBar()
-        telemetryText.setTextColor(Color.parseColor(snap.tempColorHex()))
-        if (::btnHud.isInitialized) {
-            val hudOn = CursorOverlayService.hudActive || prefs.hudEnabled
-            btnHud.text = if (hudOn) "HUD ON [F9]" else "HUD OFF [F9]"
-        }
-    }
-
-    private fun ensureNotificationChannel() {
-        val nm = getSystemService(NotificationManager::class.java) ?: return
-        val ch = NotificationChannel(
-            NOTIF_CHANNEL_ID,
-            "raesuperDex Kontrol Cepat",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Tombol darurat untuk menyalakan layar fisik atau reset resolusi 16:9."
-            setShowBadge(false)
-        }
-        nm.createNotificationChannel(ch)
-    }
-
-    private fun maybeRequestNotifPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+@Composable
+private fun TacticalHeaderBar(
+    clockText: String,
+    telemetry: HardwareTelemetry?,
+    shizukuStatus: ShizukuStatus,
+    innerScreenOff: Boolean,
+    hudActive: Boolean,
+    cursorActive: Boolean,
+    onShizukuClick: () -> Unit,
+    onToggleInnerScreen: () -> Unit,
+    onToggleHud: () -> Unit,
+    onToggleCursor: () -> Unit,
+    onOpenResolution: () -> Unit,
+    onOpenDiagnostics: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = RaeSurfaceCard.copy(alpha = 0.94f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, RaeBorderSubtle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            // Left: Brand + Version + Display Mode
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(RaeOrange)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "raesuperDex",
+                            color = RaeTextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "v2.1.0-STABLE",
+                            color = RaeOrange,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier
+                                .background(RaeOrange.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Text(
+                        text = telemetry?.displaySummary ?: "SAMSUNG DEX WORKSPACE",
+                        color = RaeTextSecondary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+
+            // Center: Hardware Telemetry Chips
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val tempVal = telemetry?.let {
+                    if (it.socTempC > 0f) it.socTempC else it.batteryTempC
+                } ?: 0f
+                val tempColor = when {
+                    tempVal >= 45f -> RaeCrimson
+                    tempVal >= 38f -> RaeAmber
+                    else -> RaeEmerald
+                }
+
+                TelemetryPill(
+                    icon = Icons.Rounded.Thermostat,
+                    text = if (tempVal > 0f) String.format(Locale.US, "%.1f°C", tempVal) else "--°C",
+                    accent = tempColor
+                )
+                TelemetryPill(
+                    icon = Icons.Rounded.Bolt,
+                    text = telemetry?.let {
+                        String.format(Locale.US, "%.1fW (%d%%)", it.powerWatts, it.batteryLevel)
+                    } ?: "--W",
+                    accent = RaeAmber
+                )
+                TelemetryPill(
+                    icon = Icons.Rounded.Memory,
+                    text = telemetry?.let {
+                        String.format(Locale.US, "%.1f/%.0fGB", it.ramUsedGb, it.ramTotalGb)
+                    } ?: "--GB",
+                    accent = RaeTextPrimary
+                )
+            }
+
+            // Right: Shizuku Quick-Control Button + DeX Controls + Clock
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val (shizukuLabel, shizukuColor) = when (shizukuStatus) {
+                    ShizukuStatus.READY -> "SHIZUKU OK" to RaeEmerald
+                    ShizukuStatus.CONNECTING -> "BINDING..." to RaeAmber
+                    ShizukuStatus.PERMISSION_REQUIRED -> "IZIN SHIZUKU" to RaeOrange
+                    ShizukuStatus.BINDER_DEAD -> "SHIZUKU OFF" to RaeCrimson
+                    ShizukuStatus.NOT_INSTALLED -> "NO SHIZUKU" to RaeCrimson
+                }
+
+                // Shizuku Quick-Control Button in Header
+                Surface(
+                    onClick = onShizukuClick,
+                    color = shizukuColor.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, shizukuColor)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Shizuku Status",
+                            tint = shizukuColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = shizukuLabel,
+                            color = shizukuColor,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+
+                HeaderToggleButton(
+                    icon = Icons.Rounded.PhoneAndroid,
+                    label = if (innerScreenOff) "LAYAR OFF" else "LAYAR ON",
+                    active = innerScreenOff,
+                    onClick = onToggleInnerScreen
+                )
+
+                HeaderToggleButton(
+                    icon = Icons.Rounded.Speed,
+                    label = "HUD",
+                    active = hudActive,
+                    onClick = onToggleHud
+                )
+
+                HeaderToggleButton(
+                    icon = Icons.Rounded.Mouse,
+                    label = "CURSOR",
+                    active = cursorActive,
+                    onClick = onToggleCursor
+                )
+
+                HeaderToggleButton(
+                    icon = Icons.Rounded.AspectRatio,
+                    label = "RES",
+                    active = false,
+                    onClick = onOpenResolution
+                )
+
+                IconButton(
+                    onClick = onOpenDiagnostics,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Build,
+                        contentDescription = "Diagnostics",
+                        tint = RaeTextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Text(
+                    text = clockText,
+                    color = RaeTextPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
         }
     }
+}
 
-    private fun syncSafetyNotification() {
-        val nm = getSystemService(NotificationManager::class.java) ?: return
-        if (!prefs.screenOffOn && !prefs.console16x9On) {
-            runCatching { nm.cancel(NOTIF_ID) }
-            return
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+@Composable
+private fun TelemetryPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    accent: Color
+) {
+    Row(
+        modifier = Modifier
+            .background(RaeSurfaceElevated, RoundedCornerShape(8.dp))
+            .border(1.dp, RaeBorderSubtle, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(13.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = text,
+            color = accent,
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun HeaderToggleButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (active) RaeOrange else RaeSurfaceElevated
+    val fg = if (active) Color.Black else RaeTextPrimary
+    val borderCol = if (active) RaeOrange else RaeBorderSubtle
+
+    Surface(
+        onClick = onClick,
+        color = bg,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, borderCol)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            return
-        }
-
-        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val openPi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), piFlags
-        )
-        val screenOnPi = PendingIntent.getBroadcast(
-            this, 1, Intent(ACTION_RESTORE_SCREEN).setPackage(packageName), piFlags
-        )
-        val resetResPi = PendingIntent.getBroadcast(
-            this, 2, Intent(ACTION_RESET_RES).setPackage(packageName), piFlags
-        )
-
-        val statusParts = mutableListOf<String>()
-        if (prefs.console16x9On) statusParts.add(prefs.resProfile.label)
-        if (prefs.screenOffOn) statusParts.add(if (prefs.screenOffDimFallback) "Layar Redup" else "Layar Fisik OFF")
-
-        val notif = NotificationCompat.Builder(this, NOTIF_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_raesuperdex)
-            .setContentTitle("raesuperDex Aktif")
-            .setContentText(statusParts.joinToString(" • "))
-            .setContentIntent(openPi)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addAction(0, "SCREEN ON", screenOnPi)
-            .addAction(0, "RESET RES", resetResPi)
-            .build()
-        runCatching { nm.notify(NOTIF_ID, notif) }
-    }
-
-    private fun registerSafetyReceiver() {
-        val filter = IntentFilter().apply {
-            addAction(ACTION_RESTORE_SCREEN)
-            addAction(ACTION_RESET_RES)
-        }
-        runCatching {
-            ContextCompat.registerReceiver(this, actionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            receiverRegistered = true
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
+}
 
-    private fun onOff(v: Boolean): String = if (v) "ON" else "OFF"
-
-    private fun dp(v: Int): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics
-    ).toInt()
-
-    private fun toast(msg: String) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+@Composable
+private fun DesktopAppTile(
+    app: DesktopAppItem,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusable()
+            .clickable(onClick = onClick),
+        color = RaeSurfaceCard,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, RaeBorderSubtle)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = app.label,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = app.label,
+                color = RaeTextPrimary,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
+}
 
-    companion object {
-        private const val NOTIF_CHANNEL_ID = "raesuperdex_quick"
-        private const val NOTIF_ID = 7001
-        private const val ACTION_RESTORE_SCREEN = "id.rae.superdex.ACTION_RESTORE_SCREEN"
-        private const val ACTION_RESET_RES = "id.rae.superdex.ACTION_RESET_RES"
+@Composable
+private fun BottomTacticalDock(
+    statusLog: String,
+    ecoStaticBg: Boolean,
+    cursorActive: Boolean,
+    onToggleEcoBg: () -> Unit,
+    onResetCursor: () -> Unit,
+    onOpenSystemSettings: () -> Unit,
+    onOpenTermux: () -> Unit,
+    onOpenShizukuApp: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = RaeSurfaceCard.copy(alpha = 0.94f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, RaeBorderSubtle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Monitor,
+                    contentDescription = null,
+                    tint = RaeOrange,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = statusLog,
+                    color = RaeTextSecondary,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (cursorActive) {
+                    OutlinedButton(
+                        onClick = onResetCursor,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, RaeOrange)
+                    ) {
+                        Text("CENTER CURSOR", color = RaeOrange, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onToggleEcoBg,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    border = BorderStroke(1.dp, RaeBorderSubtle)
+                ) {
+                    Text(
+                        text = if (ecoStaticBg) "BG: ECO STATIC" else "BG: TACTICAL SCAN",
+                        color = RaeTextPrimary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenTermux,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    border = BorderStroke(1.dp, RaeBorderSubtle)
+                ) {
+                    Icon(Icons.Rounded.Gamepad, contentDescription = null, tint = RaeEmerald, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("TERMUX", color = RaeTextPrimary, style = MaterialTheme.typography.labelSmall)
+                }
+
+                OutlinedButton(
+                    onClick = onOpenShizukuApp,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    border = BorderStroke(1.dp, RaeBorderSubtle)
+                ) {
+                    Text("SHIZUKU APP", color = RaeTextPrimary, style = MaterialTheme.typography.labelSmall)
+                }
+
+                OutlinedButton(
+                    onClick = onOpenSystemSettings,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    border = BorderStroke(1.dp, RaeBorderSubtle)
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = RaeOrange, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("SETTINGS", color = RaeTextPrimary, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun ResolutionPresetsDialog(
+    onDismiss: () -> Unit,
+    onSelectPreset: (Int, Int, Int) -> Unit,
+    onReset: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = RaeSurfaceCard,
+        title = {
+            Text(
+                text = "Preset Resolusi & DPI DeX (via Shizuku)",
+                color = RaeOrange,
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onSelectPreset(1920, 1080, 160) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaeSurfaceElevated)
+                ) {
+                    Text("1080p FHD (1920x1080 @ 160 DPI) — Ringan & 60FPS", color = RaeTextPrimary)
+                }
+                Button(
+                    onClick = { onSelectPreset(2560, 1440, 200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaeSurfaceElevated)
+                ) {
+                    Text("1440p QHD (2560x1440 @ 200 DPI) — Tajam", color = RaeTextPrimary)
+                }
+                Button(
+                    onClick = { onSelectPreset(3440, 1440, 210) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaeSurfaceElevated)
+                ) {
+                    Text("Ultrawide (3440x1440 @ 210 DPI) — Luas", color = RaeTextPrimary)
+                }
+                OutlinedButton(
+                    onClick = onReset,
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, RaeOrange)
+                ) {
+                    Text("RESET KE DEFAULT BAWAAN", color = RaeOrange)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("BATAL", color = RaeTextSecondary)
+            }
+        }
+    )
 }

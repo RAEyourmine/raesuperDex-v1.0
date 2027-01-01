@@ -1,9 +1,14 @@
--keep class id.rae.superdex.RaeUserService { *; }
--keep class id.rae.superdex.IRaeService** { *; }
--keep class id.rae.superdex.CursorOverlayService { *; }
--keep class id.rae.superdex.MainActivity { *; }
+# Keep AIDL interfaces and Shizuku UserService classes intact under R8
+-keep class id.rae.superdex.IRaeService { *; }
+-keep class id.rae.superdex.IRaeService$Stub { *; }
+-keep class id.rae.superdex.IRaeService$Stub$Proxy { *; }
+-keep class id.rae.superdex.shizuku.RaeUserService { *; }
+
+# Shizuku reflection & binder preservation
 -keep class rikka.shizuku.** { *; }
--keep class moe.shizuku.** { *; }
 -dontwarn rikka.shizuku.**
--dontwarn moe.shizuku.**
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Keep parcelables and annotation metadata
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
