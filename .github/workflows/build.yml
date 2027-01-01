@@ -1,13 +1,15 @@
-name: Build raesuperDex APK
+name: Build & Release raesuperDex APK
 
 on:
   push:
-    branches: [ "main" ]
+    tags: [ "v*" ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -42,11 +44,100 @@ jobs:
           unzip -qo /tmp/gradle-8.9-bin.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Release APK
+        run: gradle assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Sign & Package Release APK
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT="$SDK/build-tools/35.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            BT="$(dirname "$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)")"
+          fi
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$UNSIGNED" ]; then
+            UNSIGNED="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          TAG="${GITHUB_REF_NAME:-v1.0.0}"
+          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+            TAG="v1.0.0"
+          fi
+          ALIGNED="/tmp/raesuperDex-aligned.apk"
+          OUT_DIR="dist"
+          mkdir -p "$OUT_DIR"
+          OUT_APK="$OUT_DIR/raesuperDex-${TAG}.apk"
+
+          "$BT/zipalign" -p -f 4 "$UNSIGNED" "$ALIGNED"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
+            KS="/tmp/release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KS"
+            KS_PASS="$KEYSTORE_PASSWORD"
+            ALIAS="$KEY_ALIAS"
+            KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "Signing with repository release keystore"
+          else
+            KS="/tmp/temp-release.jks"
+            KS_PASS="raesuperdex123"
+            ALIAS="raesuperdex"
+            KEY_PASS="raesuperdex123"
+            keytool -genkeypair -noprompt \
+              -keystore "$KS" \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=raesuperDex, O=RAEyourmine, C=ID"
+            echo "Signing with temporary keystore"
+          fi
+
+          "$BT/apksigner" sign \
+            --ks "$KS" \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$ALIAS" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUT_APK" \
+            "$ALIGNED"
+
+          "$BT/apksigner" verify --verbose "$OUT_APK"
+          (cd "$OUT_DIR" && sha256sum "raesuperDex-${TAG}.apk" > "raesuperDex-${TAG}.apk.sha256")
+          rm -f "$KS" "$ALIGNED"
+          ls -lh "$OUT_DIR"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk=$OUT_APK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: raesuperDex-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: raesuperDex-release-apk
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.sign.outputs.tag }}
+          APK: ${{ steps.sign.outputs.apk }}
+        run: |
+          set -euo pipefail
+          SHA="dist/raesuperDex-${TAG}.apk.sha256"
+          NOTES="$(printf 'Rilis APK raesuperDex %s (Release, R8 minified & signed).\n\n- Khusus Galaxy Z Fold 5 (One UI 9 / Android 17) mode monitor HDMI/USB-C.\n- Hapus versi app-debug.apk lama terlebih dulu sebelum instal (tanda tangan berbeda).\n- Setup Shizuku (Unrestricted) dan opsional Aksesibilitas untuk kursor Select+Start / F8.' "$TAG")"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$SHA" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "raesuperDex $TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" "$SHA" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "raesuperDex $TAG" \
+              --notes "$NOTES" \
+              --latest
+          fi
