@@ -711,7 +711,7 @@ class MainActivity : AppCompatActivity() {
         adapter.submitList(filtered)
         emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         emptyText.text = when {
-            q.isNotEmpty() -> "Tidak ditemukan hasil untuk "$searchQuery"."
+            q.isNotEmpty() -> "Tidak ditemukan hasil untuk \"$searchQuery\"."
             tab == FilterTab.FAV -> "Belum ada favorit. Tahan A / Enter / L3 pada kartu app."
             else -> "Tidak ada aplikasi di filter ini."
         }

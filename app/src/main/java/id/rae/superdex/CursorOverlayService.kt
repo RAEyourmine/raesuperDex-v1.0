@@ -192,7 +192,7 @@ class CursorOverlayService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         val isDown = event.action == KeyEvent.ACTION_DOWN
-        val isUpOrCancel = event.action == KeyEvent.ACTION_UP || event.action == KeyEvent.ACTION_CANCEL
+        val isUpOrCancel = event.action == KeyEvent.ACTION_UP || event.isCanceled
         val now = SystemClock.uptimeMillis()
 
         // Global keyboard toggles (zero cost)
